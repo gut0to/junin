@@ -1,0 +1,6 @@
+{
+  "event_id": "demo-event-001",
+  "alert_id": "demo-alert-001",
+  "priority": "high",
+  "occurred_at": "2026-12-02T12:42:00Z"
+}

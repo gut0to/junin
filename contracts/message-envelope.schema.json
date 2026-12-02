@@ -1,0 +1,109 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "Junin authorized direct message envelope",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "schema_version",
+    "source",
+    "connection_id",
+    "external_id",
+    "contact_external_ref",
+    "chat_kind",
+    "direction",
+    "occurred_at",
+    "kind",
+    "body"
+  ],
+  "properties": {
+    "schema_version": {
+      "const": "1.0"
+    },
+    "source": {
+      "type": "string",
+      "enum": [
+        "whatsapp_web",
+        "authorized_import",
+        "fixture"
+      ]
+    },
+    "connection_id": {
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 256
+    },
+    "external_id": {
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 512
+    },
+    "contact_external_ref": {
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 512
+    },
+    "chat_kind": {
+      "type": "string",
+      "enum": [
+        "direct"
+      ]
+    },
+    "direction": {
+      "type": "string",
+      "enum": [
+        "incoming",
+        "outgoing"
+      ]
+    },
+    "occurred_at": {
+      "type": "string",
+      "format": "date-time"
+    },
+    "kind": {
+      "type": "string",
+      "enum": [
+        "text",
+        "audio",
+        "image",
+        "document",
+        "reaction",
+        "other"
+      ]
+    },
+    "body": {
+      "anyOf": [
+        {
+          "type": "string",
+          "maxLength": 20000
+        },
+        {
+          "type": "null"
+        }
+      ]
+    },
+    "reply_to_external_id": {
+      "anyOf": [
+        {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 512
+        },
+        {
+          "type": "null"
+        }
+      ]
+    },
+    "media_ref": {
+      "anyOf": [
+        {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 512
+        },
+        {
+          "type": "null"
+        }
+      ]
+    }
+  }
+}

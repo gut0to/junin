@@ -1,0 +1,61 @@
+# Secrets and environment
+.env
+.env.*
+!.env.example
+*.pem
+*.key
+secrets/
+infra/secrets/
+
+# WhatsApp session, QR, spool and media
+.wwebjs_auth/
+.wwebjs_cache/
+**/session/
+**/spool/
+*.qr
+qr*.png
+media/
+data/
+
+# Backups, dumps, exports, imports, logs
+backups/
+*.dump
+*.sql.gz
+*.enc
+exports/
+imports/
+*.log
+logs/
+
+# Node / Next
+node_modules/
+.next/
+out/
+*.tsbuildinfo
+next-env.d.ts
+playwright-report/
+test-results/
+blob-report/
+
+# Python
+__pycache__/
+*.py[cod]
+.venv/
+venv/
+.mypy_cache/
+.ruff_cache/
+.pytest_cache/
+.coverage
+coverage.xml
+htmlcov/
+*.egg-info/
+dist/
+build/
+
+# Coverage / IDE / OS
+coverage/
+.idea/
+.vscode/
+*.swp
+.DS_Store
+Thumbs.db

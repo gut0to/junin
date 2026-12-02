@@ -1,0 +1,5 @@
+external_id,type,list,title,body,due_date,due_at,priority,status,recurrence,remind_at,tags
+sample-1,task,Trabalho,Revisar proposta,Conferir valores,2026-12-04,,high,open,,,comercial
+sample-2,task,Financeiro,Conferir cobrança,,,2026-12-03T15:00:00-03:00,high,open,,2026-12-03T14:00:00-03:00,financeiro
+sample-3,note,,Contexto do cliente,Prefere reuniões pela manhã,,,,,,,comercial
+sample-4,task,Rotina,Revisar pendências,,2026-12-07,,normal,open,FREQ=WEEKLY;BYDAY=MO,,rotina
