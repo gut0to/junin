@@ -4,7 +4,7 @@ from __future__ import annotations
 
 import json
 import uuid
-from datetime import timedelta
+from datetime import datetime, time, timedelta
 from typing import Any
 
 import httpx
@@ -410,3 +410,34 @@ def test_integrations_reports_real_ai_status(owner: Api, monkeypatch: pytest.Mon
     set_env(monkeypatch, AI_MODE="provider", LLM_API_KEY=None)
     st = owner.ok("get", "/integrations")
     assert st["ai"]["engine"] == "rules"  # no key: never claims provider analysis
+
+
+def test_server_reads_deadline_and_doer_when_the_model_gets_them_wrong(owner: Api, ws: uuid.UUID, monkeypatch: pytest.MonkeyPatch) -> None:
+    """Seen with a real model: "daqui 2 horas" shifted by the timezone, weekdays dropped, asker taken as doer."""
+    set_env(monkeypatch, AI_MODE="provider")
+    wrong_at = (utcnow() + timedelta(hours=5)).isoformat()
+    fake = FakeProvider(
+        lambda p: {"candidates": [candidate(window_ids(p), category="request", actor="contact", title="Enviar orçamento da reforma", deadline_text="daqui 2 horas", deadline_at=wrong_at)]}
+    )
+    llm.set_provider_override(fake)
+    sent = utcnow()
+    say(ws, "Consegue me mandar o orçamento daqui 2 horas?")
+    analyze_pending()
+    with session_scope() as db:
+        o = db.scalars(select(Obligation)).one()
+        assert o.actor == "owner" and o.topic == "Enviar orçamento da reforma"
+        assert o.due_at is not None and abs((o.due_at - (sent + timedelta(hours=2))).total_seconds()) < 180
+
+
+def test_model_hour_is_kept_only_for_a_named_part_of_the_day(owner: Api, ws: uuid.UUID, monkeypatch: pytest.MonkeyPatch) -> None:
+    from junin.timeutil import tz
+
+    set_env(monkeypatch, AI_MODE="provider")
+    tomorrow = (utcnow().astimezone(tz("America/Sao_Paulo")) + timedelta(days=1)).date()
+    at_nine = datetime.combine(tomorrow, time(9, 0), tzinfo=tz("America/Sao_Paulo")).isoformat()
+    llm.set_provider_override(FakeProvider(lambda p: {"candidates": [candidate(window_ids(p), category="promise", speech_act="promise", deadline_text="amanhã de manhã", deadline_at=at_nine)]}))
+    say(ws, "Pode deixar que eu ligo amanhã de manhã.", "outgoing")
+    analyze_pending()
+    with session_scope() as db:
+        o = db.scalars(select(Obligation)).one()
+        assert o.due_at is not None and o.due_at.astimezone(tz("America/Sao_Paulo")).hour == 9

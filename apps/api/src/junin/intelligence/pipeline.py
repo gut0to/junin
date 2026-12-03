@@ -40,7 +40,7 @@ from junin.services import auto_actions
 from junin.services.notifications import notify
 from junin.services.preferences import BAND_ORDER, PreferencesData, band_for, get_prefs
 from junin.services.runtime import effective
-from junin.timeutil import utcnow
+from junin.timeutil import tz, utcnow
 
 log = logging.getLogger("junin.pipeline")
 ACTIVE = ("proposed", "open", "waiting", "resolution_suggested")
@@ -190,6 +190,18 @@ def _llm_payload(contact: Contact, prefs: PreferencesData, window_msgs: list[Mes
     }
 
 
+_PART_OF_DAY = re.compile(r"\b(de manha|pela manha|de tarde|a tarde|pela tarde|de noite|a noite|meio[- ]dia|fim do dia|final do dia)\b")
+
+
+def _deadline_in(evidence: list[Message], zone: str) -> dates.Deadline | None:
+    """The most recent deadline literally written in the evidence, read by the server."""
+    for m in reversed(evidence):
+        d = dates.extract(normalize(body_of(m) or ""), m.occurred_at, zone)
+        if d.at is not None or d.on_date is not None:
+            return d
+    return None
+
+
 def _validate_llm(data: dict[str, Any], allowed: dict[str, Message], obligations: list[Obligation], window_ids: set[str], zone: str) -> list[ValidCandidate]:
     """Server-side validation: never trust IDs, actor, timestamps or confidence from the model."""
     jsonschema.validate(data, llm.analysis_schema())
@@ -212,6 +224,11 @@ def _validate_llm(data: dict[str, Any], allowed: dict[str, Message], obligations
             actor, needs_review = "unknown", True
         if c["speech_act"] == "promise" and actor == "contact" and "incoming" not in directions:
             actor, needs_review = "unknown", True
+        # Whoever is asked or charged is the one who acts: a request the contact sent is the owner's to do.
+        if c["category"] in ("request", "collection") and actor == "contact" and directions == {"incoming"}:
+            actor = "owner"
+        elif c["category"] in ("request", "collection") and actor == "owner" and directions == {"outgoing"}:
+            actor = "contact"
         confidence = min(float(c["confidence"]), 0.9)
         due_at = due_date = None
         anchor = evidence[0].occurred_at
@@ -229,8 +246,19 @@ def _validate_llm(data: dict[str, Any], allowed: dict[str, Message], obligations
                     due_date = parsed_d
             except ValueError:
                 pass
-        if (due_at or due_date) and not c["deadline_text"]:
+        deadline_text = c["deadline_text"]
+        if (due_at or due_date) and not deadline_text:
             due_at = due_date = None  # a deadline must be literally cited
+        # Dates are read again by the server from the messages, anchored on each one's own time and the owner's
+        # timezone. Models miss weekdays and timezones ("daqui 2 horas", "na sexta"); the server's reading wins.
+        own = _deadline_in(evidence, zone)
+        if own is not None:
+            same_day = due_at is not None and own.on_date is not None and due_at.astimezone(tz(zone)).date() == own.on_date
+            part_of_day = bool(_PART_OF_DAY.search(" ".join(normalize(body_of(m) or "") for m in evidence)))
+            # The model's hour survives only for a part of the day the message names ("amanhã de manhã").
+            if own.at is not None or not (same_day and part_of_day):
+                due_at, due_date = own.at, own.on_date
+            deadline_text = deadline_text or own.text
         related = obl_by_id.get(c["related_obligation_id"] or "")
         texts = " ".join(normalize(body_of(m) or "") for m in evidence)
         ids, tokens = topic_of(texts)
@@ -244,7 +272,7 @@ def _validate_llm(data: dict[str, Any], allowed: dict[str, Message], obligations
                 title=c["title"][:140],
                 summary=c["summary"][:600],
                 evidence=evidence,
-                deadline_text=c["deadline_text"],
+                deadline_text=deadline_text,
                 due_at=due_at,
                 due_date=due_date,
                 related=related,
@@ -450,7 +478,8 @@ def reconcile(db: Session, contact: Contact, prefs: PreferencesData, c: ValidCan
             status = "waiting"
         match = Obligation(
             workspace_id=contact.workspace_id,
-            topic=topic_label(c.ids, c.tokens) or c.title,
+            # The AI writes a readable title ("Envio do orçamento da reforma"); the keyword label is only a fallback.
+            topic=(c.title.strip()[:300] if engine != "rules" and c.title.strip() else "") or topic_label(c.ids, c.tokens) or c.title,
             topic_key=key or c.title.lower()[:300],
             kind=kind,
             actor=c.actor,
