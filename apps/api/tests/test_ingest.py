@@ -243,9 +243,18 @@ def collector(owner: Api, monkeypatch: pytest.MonkeyPatch) -> dict[str, Any]:
     return {"connection_id": cid, "status": status}
 
 
-def test_internal_routes_hidden_when_collector_disabled(owner: Api) -> None:
-    r = signed(owner.client, "GET", "/internal/collector/config")
+def test_internal_routes_hidden_without_collector_credentials(owner: Api, monkeypatch: pytest.MonkeyPatch) -> None:
+    set_env(monkeypatch, WA_SERVICE_TOKEN="", WA_HMAC_KEY="")
+    r = signed(owner.client, "GET", "/internal/collector/config", key="", token="")
     assert r.status_code == 404
+
+
+def test_collector_idles_while_whatsapp_is_off(owner: Api) -> None:
+    r = signed(owner.client, "GET", "/internal/collector/config")
+    assert r.status_code == 200
+    assert r.json()["desired_state"] == "stopped" and r.json()["allowlist"] == []
+    r = signed(owner.client, "POST", "/internal/ingest/messages", {"envelopes": [envelope(source="whatsapp_web")]})
+    assert r.status_code == 409 and r.json()["code"] == "wa_disabled"
 
 
 def test_collector_config_requires_valid_signature_and_rejects_replay(owner: Api, collector: dict[str, Any]) -> None:

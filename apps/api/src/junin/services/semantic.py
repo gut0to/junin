@@ -26,11 +26,11 @@ import httpx
 from sqlalchemy import delete, select, text
 from sqlalchemy.orm import Session
 
-from junin.config import get_settings
 from junin.db import get_engine
 from junin.intelligence import llm
 from junin.models import CalendarEvent, Contact, Embedding, Message, Note, Task, Workspace
 from junin.security.crypto import content_hash, decrypt, decrypt_bytes, encrypt_bytes
+from junin.services.runtime import effective
 
 log = logging.getLogger("junin.semantic")
 
@@ -63,7 +63,7 @@ class EmbedResult:
 
 class Embedder:
     def __init__(self, transport: httpx.BaseTransport | None = None) -> None:
-        s = get_settings()
+        s = effective()
         self.mode = s.embeddings_mode
         self.url = s.embeddings_url.rstrip("/")
         self.model = s.embeddings_model
@@ -109,7 +109,7 @@ def set_embedder_override(e: Embedder | None) -> None:
 def get_embedder() -> Embedder | None:
     if _override is not None:
         return _override
-    return Embedder() if get_settings().embeddings_configured else None
+    return Embedder() if effective().embeddings_configured else None
 
 
 def _normalise(v: list[float]) -> list[float]:

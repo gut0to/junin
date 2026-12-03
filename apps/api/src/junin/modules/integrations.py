@@ -17,16 +17,17 @@ from sqlalchemy.dialects.postgresql import insert
 from sqlalchemy.orm import Session
 
 from junin.api.deps import Authed, ctx_dep, current, db_dep, limit
-from junin.config import get_settings
 from junin.errors import AppError, invalid
 from junin.intelligence import llm
 from junin.models import ApiToken, Connection, Contact, Delivery, Embedding, IngestNonce, JobRun, Message, Outbox, UsageDaily
-from junin.security.crypto import decrypt, new_token, token_hash
+from junin.security.crypto import decrypt, encrypt, lookup_hash, new_token, token_hash
+from junin.services import runtime
 from junin.services.audit import audit
 from junin.services.auth import Ctx, require_recent_auth
 from junin.services.common import get_owned
 from junin.services.ingest import ingest_envelope
 from junin.services.media import MediaRejected, store_audio
+from junin.services.runtime import effective
 from junin.timeutil import utcnow
 
 router = APIRouter(tags=["integrations"])
@@ -47,6 +48,47 @@ def _qr_put(conn_id: str, qr: str | None) -> None:
             _qr_store.pop(conn_id, None)
 
 
+# The chat picker: the owner asks, the collector sends names + recency of recent direct chats,
+# kept only in memory for a few minutes (never stored, never logged).
+_chats_lock = threading.Lock()
+_chats_wanted: dict[str, float] = {}
+_chats_store: dict[str, tuple[float, list[dict[str, Any]]]] = {}
+CHATS_WANT_S = 120
+CHATS_TTL_S = 600
+
+
+def _chats_request(conn_id: str) -> None:
+    with _chats_lock:
+        _chats_wanted[conn_id] = time.monotonic() + CHATS_WANT_S
+
+
+def _chats_requested(conn_id: str) -> bool:
+    with _chats_lock:
+        return _chats_wanted.get(conn_id, 0.0) > time.monotonic()
+
+
+def _chats_put(conn_id: str, chats: list[dict[str, Any]] | None) -> None:
+    with _chats_lock:
+        if chats is None:
+            _chats_store.pop(conn_id, None)
+            _chats_wanted.pop(conn_id, None)
+        else:
+            _chats_store[conn_id] = (time.monotonic() + CHATS_TTL_S, chats)
+
+
+def _chats_get(conn_id: str) -> list[dict[str, Any]] | None:
+    with _chats_lock:
+        item = _chats_store.get(conn_id)
+        if item and item[0] > time.monotonic():
+            return item[1]
+        _chats_store.pop(conn_id, None)
+        return None
+
+
+def _chat_key(ref: str) -> str:
+    return hashlib.sha256(("chat:" + ref).encode()).hexdigest()[:24]
+
+
 def _qr_get(conn_id: str) -> tuple[str, float] | None:
     with _qr_lock:
         item = _qr_store.get(conn_id)
@@ -60,12 +102,14 @@ def _qr_get(conn_id: str) -> tuple[str, float] | None:
 
 
 def whatsapp_status(db: Session, ws: uuid.UUID) -> dict[str, Any]:
-    s = get_settings()
+    s = effective()
     conn = db.scalar(select(Connection).where(Connection.workspace_id == ws, Connection.source == "whatsapp_web"))
+    available = runtime.wa_tokens_ok(s)
     if s.wa_mode != "web":
-        return {"mode": s.wa_mode, "status": "disabled", "detail": "Coletor WhatsApp desativado. Use a importação autorizada."}
+        off_detail = "WhatsApp desligado. Toque em Conectar para vincular pelo QR." if available else "Coletor sem credenciais internas: rode a instalação de novo. Enquanto isso, use a importação."
+        return {"mode": s.wa_mode, "status": "disabled", "available": available, "detail": off_detail}
     if conn is None or conn.consent_at is None:
-        return {"mode": "web", "status": "disabled", "detail": "Ainda não vinculado pelo titular."}
+        return {"mode": "web", "status": "disabled", "available": available, "detail": "Ainda não vinculado. Toque em Conectar para ler o QR."}
     status = conn.status
     detail = None
     now = utcnow()
@@ -74,6 +118,8 @@ def whatsapp_status(db: Session, ws: uuid.UUID) -> dict[str, Any]:
         detail = "Sem sinal recente do coletor. Mensagens desse período podem não ter sido capturadas."
     return {
         "mode": "web",
+        "available": available,
+        "auto_actions": s.auto_actions,
         "connection_id": str(conn.id),
         "status": status,
         "desired_state": conn.desired_state,
@@ -91,7 +137,7 @@ def whatsapp_status(db: Session, ws: uuid.UUID) -> dict[str, Any]:
 
 @router.get("/integrations")
 def integrations(db: Session = Depends(db_dep), ctx: Ctx = Depends(ctx_dep)) -> dict[str, Any]:
-    s = get_settings()
+    s = effective()
     ws = ctx.workspace_id
     now = utcnow()
     usage = db.get(UsageDaily, {"workspace_id": ws, "day": now.date()})
@@ -160,17 +206,26 @@ def integrations(db: Session = Depends(db_dep), ctx: Ctx = Depends(ctx_dep)) -> 
 
 class StartIn(BaseModel):
     confirm_terms: bool = Field(description="Titular confirma autorização, conta de teste e ciência dos termos/riscos")
+    auto_actions: bool | None = Field(None, description="Criar tarefas e lembretes automaticamente a partir das conversas monitoradas")
 
 
 @router.post("/integrations/whatsapp/start")
 def wa_start(body: StartIn, db: Session = Depends(db_dep), authed: Authed = Depends(current)) -> dict[str, Any]:
-    s = get_settings()
-    if s.wa_mode != "web":
-        raise AppError(409, "wa_disabled", "O coletor WhatsApp está desativado no servidor (WA_MODE).")
+    s = effective()
+    if not runtime.wa_tokens_ok(s):
+        raise AppError(409, "wa_unavailable", "Faltam WA_SERVICE_TOKEN e WA_HMAC_KEY no .env. Rode a instalação de novo.")
     if not body.confirm_terms:
         raise invalid("Confirme a autorização e a ciência dos riscos.", "consent_required")
     require_recent_auth(authed.session)
     ws = authed.ctx.workspace_id
+    if s.wa_mode != "web":
+        # Clicking "Conectar" is the owner's explicit choice: switch WhatsApp on for this server.
+        _, _, version = runtime.load(db)
+        runtime.update(db, runtime.RuntimePatch(version=version, whatsapp_enabled=True))
+        audit(db, ws, authed.ctx.actor, "settings.runtime_updated", "app_settings", None, fields="whatsapp_enabled")
+    if body.auto_actions is not None:
+        _, _, version = runtime.load(db)
+        runtime.update(db, runtime.RuntimePatch(version=version, auto_actions=body.auto_actions))
     conn = db.scalar(select(Connection).where(Connection.workspace_id == ws, Connection.source == "whatsapp_web"))
     if conn is None:
         conn = Connection(workspace_id=ws, source="whatsapp_web")
@@ -204,6 +259,7 @@ def wa_logout(db: Session = Depends(db_dep), authed: Authed = Depends(current)) 
     conn.desired_state = "logout"
     conn.consent_at = None
     _qr_put(str(conn.id), None)
+    _chats_put(str(conn.id), None)
     audit(db, authed.ctx.workspace_id, authed.ctx.actor, "consent.whatsapp_unlinked", "connection", conn.id)
     db.commit()
     return whatsapp_status(db, authed.ctx.workspace_id)
@@ -222,6 +278,85 @@ def wa_qr(db: Session = Depends(db_dep), authed: Authed = Depends(current)) -> R
     from fastapi.responses import JSONResponse
 
     return JSONResponse({"qr": qr, "expires_in_s": int(expires - time.monotonic())}, headers={"Cache-Control": "no-store, max-age=0", "Pragma": "no-cache"})
+
+
+def _linked_connection(db: Session, ws: uuid.UUID) -> Connection:
+    conn = db.scalar(select(Connection).where(Connection.workspace_id == ws, Connection.source == "whatsapp_web"))
+    if conn is None or conn.consent_at is None or effective().wa_mode != "web":
+        raise AppError(409, "wa_not_linked", "Conecte o WhatsApp primeiro.")
+    return conn
+
+
+@router.get("/integrations/whatsapp/chats")
+def wa_chats(db: Session = Depends(db_dep), ctx: Ctx = Depends(ctx_dep)) -> dict[str, Any]:
+    """Recent direct chats to pick from. Asking for it is what makes the collector send the list."""
+    conn = _linked_connection(db, ctx.workspace_id)
+    _chats_request(str(conn.id))
+    chats = _chats_get(str(conn.id))
+    if chats is None:
+        ready = conn.status == "ready"
+        return {"status": "loading" if ready else "waiting_connection", "items": []}
+    contacts = db.scalars(select(Contact).where(Contact.workspace_id == ctx.workspace_id, Contact.source == "whatsapp", Contact.external_ref_hash.is_not(None))).all()
+    by_hash = {c.external_ref_hash: c for c in contacts}
+    items = []
+    for ch in chats:
+        c = by_hash.get(lookup_hash(ch["ref"]))
+        digits = "".join(x for x in ch["ref"].split("@")[0] if x.isdigit())
+        items.append(
+            {
+                "id": _chat_key(ch["ref"]),
+                "name": ch["name"] or (f"…{digits[-4:]}" if digits else "Sem nome"),
+                "hint": f"…{digits[-4:]}" if ch["ref"].endswith("@c.us") and digits else None,
+                "last_at": ch["last_at"],
+                "contact_id": str(c.id) if c else None,
+                "monitored": bool(c and c.allowed and c.blocked_at is None),
+            }
+        )
+    return {"status": "ready", "items": items}
+
+
+class MonitorIn(BaseModel):
+    chat_id: str = Field(min_length=8, max_length=64)
+    confirm: bool = Field(description="Titular confirma que é um contato profissional e autoriza o monitoramento")
+    display_name: str | None = Field(None, max_length=120)
+
+
+@router.post("/integrations/whatsapp/chats/monitor")
+def wa_monitor(body: MonitorIn, db: Session = Depends(db_dep), ctx: Ctx = Depends(ctx_dep)) -> dict[str, Any]:
+    """Start monitoring a chat from the picker: creates (or reuses) the contact and allows it."""
+    if not body.confirm:
+        raise invalid("Confirme que este é um contato profissional e que você autoriza o monitoramento.", "consent_required")
+    conn = _linked_connection(db, ctx.workspace_id)
+    chats = _chats_get(str(conn.id)) or []
+    chat = next((c for c in chats if _chat_key(c["ref"]) == body.chat_id), None)
+    if chat is None:
+        raise AppError(404, "chat_not_found", "Conversa não encontrada. Atualize a lista e tente de novo.")
+    ref: str = chat["ref"]
+    if not ref.endswith("@c.us") and not ref.endswith("@lid"):
+        raise invalid("Só conversas individuais podem ser monitoradas.", "not_direct")
+    h = lookup_hash(ref)
+    c = db.scalar(select(Contact).where(Contact.workspace_id == ctx.workspace_id, Contact.source == "whatsapp", Contact.external_ref_hash == h))
+    if c is None:
+        name = (body.display_name or chat["name"] or "Contato do WhatsApp").strip()[:120]
+        c = Contact(
+            workspace_id=ctx.workspace_id,
+            display_name=name,
+            source="whatsapp",
+            external_ref_hash=h,
+            external_ref_enc=encrypt(ref, f"{ctx.workspace_id}:contact_ref"),
+            professional=True,
+        )
+        db.add(c)
+        db.flush()
+        audit(db, ctx.workspace_id, ctx.actor, "contact.created", "contact", c.id, via="whatsapp_picker")
+    c.professional = True
+    c.allowed = True
+    c.allowed_at = utcnow()
+    c.blocked_at = None
+    c.version += 1
+    audit(db, ctx.workspace_id, ctx.actor, "consent.contact_allowed", "contact", c.id, kind="text", via="whatsapp_picker")
+    db.commit()
+    return {"contact_id": str(c.id), "monitored": True}
 
 
 # ---------------------------------------------------------------- MCP tokens
@@ -268,8 +403,9 @@ def signature(key: str, ts: str, nonce: str, method: str, path: str, body: bytes
 
 
 async def verify_service(request: Request, db: Session = Depends(db_dep)) -> bytes:
-    s = get_settings()
-    if s.wa_mode != "web" or not s.wa_service_token or not s.wa_hmac_key:
+    s = effective()
+    # Tokens only: the collector keeps polling while WhatsApp is off, and is told to stay idle.
+    if not runtime.wa_tokens_ok(s):
         raise AppError(404, "not_found", "Rota não encontrada.")
     token = request.headers.get("x-junin-service-token", "")
     if not hmac.compare_digest(token, s.wa_service_token):
@@ -301,10 +437,10 @@ def _active_connection(db: Session) -> Connection | None:
 
 @internal.get("/collector/config", dependencies=[Depends(limit("internal", 600))])
 def collector_config(_: bytes = Depends(verify_service), db: Session = Depends(db_dep)) -> dict[str, Any]:
-    s = get_settings()
+    s = effective()
     conn = _active_connection(db)
-    if conn is None:
-        return {"connection_id": None, "desired_state": "stopped", "allowlist": [], "audio_enabled": False}
+    if conn is None or s.wa_mode != "web":
+        return {"connection_id": None, "desired_state": "stopped", "allowlist": [], "audio_enabled": False, "list_chats": False}
     contacts = db.scalars(select(Contact).where(Contact.workspace_id == conn.workspace_id, Contact.allowed.is_(True), Contact.blocked_at.is_(None), Contact.external_ref_enc.is_not(None))).all()
     allow = [{"ref": decrypt(c.external_ref_enc, f"{c.workspace_id}:contact_ref"), "audio": bool(c.audio_opt_in and s.wa_audio_enabled)} for c in contacts]
     return {
@@ -314,6 +450,7 @@ def collector_config(_: bytes = Depends(verify_service), db: Session = Depends(d
         "audio_enabled": s.wa_audio_enabled,
         "max_media_bytes": s.media_max_bytes,
         "max_media_seconds": s.media_max_seconds,
+        "list_chats": _chats_requested(str(conn.id)),
         "generated_at": utcnow().isoformat(),
     }
 
@@ -365,6 +502,31 @@ def collector_qr(raw: bytes = Depends(verify_service), db: Session = Depends(db_
     return Response(status_code=204)
 
 
+class ChatIn(BaseModel):
+    ref: str = Field(min_length=6, max_length=200)
+    name: str = Field("", max_length=120)
+    last_at: datetime | None = None
+
+
+class ChatsIn(BaseModel):
+    connection_id: uuid.UUID
+    chats: list[ChatIn] = Field(max_length=200)
+
+
+@internal.post("/collector/chats", status_code=204, dependencies=[Depends(limit("internal", 600))])
+def collector_chats(raw: bytes = Depends(verify_service), db: Session = Depends(db_dep)) -> Response:
+    body = ChatsIn.model_validate_json(raw)
+    conn = db.get(Connection, body.connection_id)
+    if conn is None or conn.consent_at is None or effective().wa_mode != "web":
+        raise AppError(404, "not_found", "Conexão não encontrada.")
+    if not _chats_requested(str(conn.id)):
+        raise AppError(409, "not_requested", "Lista de conversas não solicitada pelo titular.")
+    # Defence in depth: the collector already drops groups, broadcasts and status.
+    direct = [c for c in body.chats if c.ref.endswith("@c.us") or c.ref.endswith("@lid")]
+    _chats_put(str(conn.id), [{"ref": c.ref, "name": c.name.strip(), "last_at": c.last_at.isoformat() if c.last_at else None} for c in direct])
+    return Response(status_code=204)
+
+
 class IngestBatch(BaseModel):
     envelopes: list[dict[str, Any]] = Field(min_length=1, max_length=100)
 
@@ -372,6 +534,8 @@ class IngestBatch(BaseModel):
 @internal.post("/ingest/messages", dependencies=[Depends(limit("ingest", 1200))])
 def ingest_messages(raw: bytes = Depends(verify_service), db: Session = Depends(db_dep)) -> dict[str, Any]:
     body = IngestBatch.model_validate_json(raw)
+    if effective().wa_mode != "web":
+        raise AppError(409, "wa_disabled", "WhatsApp desligado nas configurações.")
     conn = _active_connection(db)
     if conn is None:
         raise AppError(409, "collector_not_linked", "Coletor não vinculado pelo titular.")
@@ -392,7 +556,7 @@ async def ingest_media(
     file: UploadFile = File(...),
     db: Session = Depends(db_dep),
 ) -> dict[str, Any]:
-    s = get_settings()
+    s = effective()
     data = await file.read(s.media_max_bytes + 1)
     # Signature covers the raw file bytes plus identifiers.
     body_digest = f"{connection_id}|{external_id}|{duration_s or ''}|".encode() + data
@@ -415,8 +579,8 @@ async def ingest_media(
 
 
 async def _verify_media(request: Request, db: Session, digest_body: bytes) -> None:
-    s = get_settings()
-    if s.wa_mode != "web":
+    s = effective()
+    if s.wa_mode != "web" or not runtime.wa_tokens_ok(s):
         raise AppError(404, "not_found", "Rota não encontrada.")
     if not hmac.compare_digest(request.headers.get("x-junin-service-token", ""), s.wa_service_token):
         raise AppError(401, "invalid_service_token", "Credencial de serviço inválida.")
@@ -442,7 +606,7 @@ def retranscribe(media_id: uuid.UUID, db: Session = Depends(db_dep), ctx: Ctx = 
     from junin.services.media import enqueue_transcription
 
     m = get_owned(db, Media, media_id, ctx.workspace_id, "Mídia")
-    if not get_settings().transcriber_url:
+    if not effective().transcriber_url:
         raise AppError(409, "transcriber_disabled", "Transcrição local não configurada.")
     if not m.object_key:
         raise AppError(409, "binary_removed", "O áudio original já foi removido pela política de retenção.")

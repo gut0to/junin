@@ -28,6 +28,7 @@ from junin.security.crypto import token_hash
 from junin.services.audit import audit
 from junin.services.auth import Ctx
 from junin.services.preferences import get_prefs
+from junin.services.runtime import effective
 from junin.services.tools import run_tool
 from junin.timeutil import utcnow
 
@@ -238,11 +239,12 @@ class BearerGuard:
         if scope["type"] != "http":
             await self.app(scope, receive, send)
             return
-        if not get_settings().mcp_enabled:
+        import anyio
+
+        if not (await anyio.to_thread.run_sync(effective)).mcp_enabled:
             await _json(send, 404, {"code": "not_found", "detail": "MCP desativado."})
             return
         headers = {k.decode().lower(): v.decode() for k, v in scope.get("headers", [])}
-        import anyio
 
         authed = await anyio.to_thread.run_sync(authenticate, headers.get("authorization"))
         if authed is None:

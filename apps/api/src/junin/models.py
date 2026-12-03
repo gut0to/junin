@@ -166,6 +166,20 @@ class Preferences(Base, Timestamps):
     version: Mapped[int] = mapped_column(Integer, default=1)
 
 
+class AppSetting(Base, Timestamps):
+    """Server-wide settings edited from the UI (ADR-010). A single row (id=1) overrides `.env` defaults.
+
+    ``data`` holds plain values; ``secrets`` holds AES-GCM ciphertexts (never returned by the API).
+    """
+
+    __tablename__ = "app_settings"
+    id: Mapped[int] = mapped_column(Integer, primary_key=True, autoincrement=False)
+    data: Mapped[dict[str, Any]] = mapped_column(JSONB, default=dict)
+    secrets: Mapped[dict[str, Any]] = mapped_column(JSONB, default=dict)
+    version: Mapped[int] = mapped_column(Integer, default=1)
+    __table_args__ = (CheckConstraint("id = 1", name="singleton"),)
+
+
 class ApiToken(Base, WsEntity):
     __tablename__ = "api_tokens"
     name: Mapped[str] = mapped_column(String(80))

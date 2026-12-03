@@ -75,6 +75,10 @@ class Settings(BaseSettings):
 
     mcp_enabled: bool = False
 
+    # Monitored chats: turn a clear commitment with a due date into a task + reminder without a click.
+    auto_actions: bool = False
+    auto_actions_min_confidence: float = 0.65
+
     web_push_enabled: bool = False
     vapid_public_key: str = ""
     vapid_private_key: str = ""

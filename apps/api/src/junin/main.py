@@ -16,7 +16,7 @@ from junin import errors
 from junin.api.deps import db_dep
 from junin.config import get_settings
 from junin.logging_setup import configure_logging
-from junin.modules import account, chat, contacts, events, imports, inbox, integrations, memory, notes, projects, reminders, search, tasks
+from junin.modules import account, chat, contacts, events, imports, inbox, integrations, memory, notes, projects, reminders, runtime_settings, search, tasks
 
 log = logging.getLogger("junin.api")
 
@@ -26,20 +26,14 @@ def create_app() -> FastAPI:
     settings = get_settings()
     settings.validate_for_boot()
 
-    mcp_asgi = None
-    if settings.mcp_enabled:
-        from junin.mcp_server import build_app
+    # Always mounted: whether MCP answers is decided per request (Settings screen or MCP_ENABLED).
+    from junin.mcp_server import build_app, mcp
 
-        mcp_asgi = build_app()
+    mcp_asgi = build_app()
 
     @contextlib.asynccontextmanager
     async def lifespan(_: FastAPI) -> AsyncIterator[None]:
-        if mcp_asgi is not None:
-            from junin.mcp_server import mcp
-
-            async with mcp.session_manager.run():
-                yield
-        else:
+        async with mcp.session_manager.run():
             yield
 
     app = FastAPI(
@@ -80,7 +74,7 @@ def create_app() -> FastAPI:
         return response
 
     api = APIRouter(prefix="/api/v1")
-    for module in (account, tasks, notes, projects, events, reminders, contacts, inbox, memory, search, imports, integrations, chat):
+    for module in (account, tasks, notes, projects, events, reminders, contacts, inbox, memory, search, imports, integrations, runtime_settings, chat):
         api.include_router(module.router)
     app.include_router(api)
     app.include_router(integrations.internal)
@@ -113,7 +107,6 @@ def create_app() -> FastAPI:
 
     app.include_router(health)
 
-    if mcp_asgi is not None:
-        app.router.routes.append(Route("/mcp", endpoint=mcp_asgi, methods=["GET", "POST", "DELETE"]))
+    app.router.routes.append(Route("/mcp", endpoint=mcp_asgi, methods=["GET", "POST", "DELETE"]))
 
     return app

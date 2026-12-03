@@ -27,6 +27,7 @@ from sqlalchemy.orm import Session
 from junin.config import get_settings
 from junin.models import UsageDaily
 from junin.paths import CONTRACTS_DIR, PROMPTS_DIR
+from junin.services.runtime import effective
 from junin.timeutil import utcnow
 
 log = logging.getLogger("junin.llm")
@@ -116,7 +117,7 @@ breaker = _Breaker()
 
 class OpenAICompatibleProvider:
     def __init__(self, transport: httpx.BaseTransport | None = None) -> None:
-        s = get_settings()
+        s = effective()
         self.base_url = s.llm_base_url.rstrip("/")
         self.model_id = s.llm_model
         self.api_key = s.llm_api_key
@@ -214,9 +215,45 @@ def set_provider_override(p: LLMProvider | None) -> None:
 def get_provider() -> LLMProvider | None:
     if _override is not None:
         return _override
-    if not get_settings().llm_configured:
+    if not effective().llm_configured:
         return None
     return OpenAICompatibleProvider()
+
+
+PROBE_MESSAGES = {
+    "http_400": "O provedor recusou o pedido. Confira o nome do modelo.",
+    "http_401": "Chave de API recusada pelo provedor.",
+    "http_403": "A chave não tem permissão para este modelo.",
+    "http_404": "Endereço ou modelo não encontrado no provedor.",
+    "http_429": "Limite de uso do provedor atingido. Tente mais tarde.",
+    "timeout": "O provedor demorou demais para responder.",
+    "network": "Não foi possível conectar ao provedor.",
+    "invalid_response": "O provedor respondeu num formato inesperado.",
+}
+
+
+def probe(base_url: str, model: str, api_key: str, transport: httpx.BaseTransport | None = None, timeout: float = 20.0) -> tuple[bool, str, int]:
+    """One tiny request to check endpoint, model and key. Does not touch the circuit breaker or budget.
+
+    Returns (ok, code, latency_ms). Sends no user data: the prompt is a fixed string.
+    """
+    started = time.monotonic()
+    body = {"model": model, "temperature": 0, "max_tokens": 5, "messages": [{"role": "user", "content": "Responda apenas: ok"}]}
+    try:
+        with httpx.Client(timeout=timeout, transport=transport, follow_redirects=False) as client:
+            resp = client.post(f"{base_url.rstrip('/')}/chat/completions", json=body, headers={"Authorization": f"Bearer {api_key}"})
+    except httpx.TimeoutException:
+        return False, "timeout", int((time.monotonic() - started) * 1000)
+    except httpx.HTTPError:
+        return False, "network", int((time.monotonic() - started) * 1000)
+    latency = int((time.monotonic() - started) * 1000)
+    if resp.status_code != 200:
+        return False, f"http_{resp.status_code}", latency
+    try:
+        resp.json()["choices"][0]["message"]
+    except (KeyError, IndexError, TypeError, ValueError):
+        return False, "invalid_response", latency
+    return True, "ok", latency
 
 
 # ---------------------------------------------------------------- budget & usage

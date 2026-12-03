@@ -83,12 +83,16 @@ def _clean(monkeypatch: pytest.MonkeyPatch) -> Iterator[None]:
         tables = [r[0] for r in conn.execute(text("SELECT tablename FROM pg_tables WHERE schemaname='public' AND tablename <> 'alembic_version'"))]
         conn.execute(text("TRUNCATE " + ", ".join(f'"{t}"' for t in tables) + " RESTART IDENTITY CASCADE"))
     ratelimit.reset()
+    from junin.services import runtime
+
+    runtime.invalidate()
     tomb = Path(os.environ["TOMBSTONE_FILE"])
     if tomb.exists():
         tomb.unlink()
     yield
     reset_settings_cache()
     reset_key_cache()
+    runtime.invalidate()
     from junin.intelligence import llm
 
     llm.set_provider_override(None)
