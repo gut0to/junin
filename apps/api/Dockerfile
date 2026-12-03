@@ -42,6 +42,7 @@ ENV UV_PROJECT_ENVIRONMENT=/app/.venv UV_PYTHON_DOWNLOADS=never UV_LINK_MODE=cop
 RUN --mount=type=cache,target=/root/.cache/uv uv sync --frozen --project /app
 COPY --chown=junin:junin apps/api/tests /app/tests
 COPY --chown=junin:junin fixtures /app/fixtures
+COPY --chown=junin:junin .env.example /app/.env.example
 USER junin
 ENV JUNIN_TEST_TMP=/tmp/junin-tests
 CMD ["pytest", "-q", "-p", "no:cacheprovider"]

@@ -220,7 +220,8 @@ def test_env_example_parses_as_shipped(monkeypatch: pytest.MonkeyPatch) -> None:
 
     from junin.config import get_settings
 
-    example = Path(__file__).resolve().parents[3] / ".env.example"
+    # Repo root in a checkout, /app in the test image: the nearest parent that holds .env.example.
+    example = next(p / ".env.example" for p in Path(__file__).resolve().parents if (p / ".env.example").is_file())
     values = {}
     for line in example.read_text(encoding="utf-8").splitlines():
         if line.strip() and not line.lstrip().startswith("#") and "=" in line:
