@@ -26,6 +26,23 @@ O ambiente foi Windows 11 com Docker 29.9.2 / Compose v5.6.1, Node 22.14 local e
 | Segredos no histórico | `gitleaks git` com `.gitleaks.toml` | nenhum vazamento (o allowlist cobre só valores fictícios de teste) |
 | Licenças | `THIRD_PARTY_LICENSES.md` gerado dos pacotes instalados | sem GPL/AGPL; LGPL apenas como biblioteca (psycopg, libvips, node-webpmux) |
 
+## rc.2 — busca por significado (R19, ADR-008)
+| Área | Comando | Resultado |
+|---|---|---|
+| API completa (host) | `uv run ruff check` · `ruff format --check` · `mypy src tests` · `pytest` | limpo · limpo · limpo · **148 passados**, 1 pulado (backup com pg_dump, coberto na imagem) |
+| Testes semânticos | `pytest tests/test_semantic.py` (servidor de embeddings falso local) | 13 passados: só por significado; fusão; cifragem; reindexação; consentimento; lixeira/exclusão; queda do modelo; desligar; troca de modelo; provedor externo com orçamento; validação de config; corte relativo; lock |
+| Migração 0002 | `alembic upgrade` → `downgrade -1` → `upgrade` → `alembic check` | ok; sem diferença entre modelos e banco |
+| Embedder | `ruff` · `mypy` · `pytest` | limpo · limpo · 6 passados |
+| Embedder: modelo real | container somente leitura, `--network none`, MiniLM multilíngue | 384 dimensões. Sem token → 401. Usuário 10003. Em 9 consultas pt-BR, o primeiro resultado acertou 7 |
+| Stack de ponta a ponta | `compose --profile semantic up --wait` + Caddy | indexação pelo beat (3 notas). "pagar boleto" → "Quitar a fatura do cartão"; "consulta odontológica" → "Marcar consulta no dentista"; "viajar" → "Reservar hotel e passagem", todos com `match=semantic` |
+| Web | `eslint` · `tsc` · `vitest` | limpo · limpo · 20 passados |
+| Web: E2E | `npx playwright test` (mobile + desktop, build de produção) | **26/26 passados** |
+| Gemini (modo provider) | — | **não testado com chave real**; só com servidor falso (formato, `dimensions`, orçamento) |
+
+Também corrigido: o E2E fazia login antes de cada teste e, com a suíte mais rápida, estourava o limite de 10 logins/min por IP, o que dependia do relógio. Agora loga uma vez por projeto e reaproveita a sessão. O limite de segurança continua o mesmo.
+
+Falha real encontrada e corrigida: o unlock do advisory lock da indexação podia cair em outra conexão do pool e travar a indexação para sempre. Agora o lock fica numa conexão dedicada, com teste de regressão.
+
 ## Falhas encontradas e corrigidas nesta validação
 - **E2E:** página de importação com 551 px no celular (`<code>` sem quebra). Corrigido, e o E2E ganhou uma guarda contra estouro horizontal em todas as telas.
 - **E2E:** landmark de navegação do desktop sem nome acessível. Corrigido.

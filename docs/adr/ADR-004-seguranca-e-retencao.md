@@ -20,7 +20,7 @@ O Junin guarda conversas de terceiros, que são dados pessoais tratados pelo tit
   - Não existe índice de mensagens em texto puro.
   - A busca em mensagens decifra e compara um número limitado de mensagens recentes, só de contatos ainda autorizados (`MESSAGE_SCAN_LIMIT`).
   - Tarefas, notas, eventos e contatos usam ILIKE.
-  - A busca semântica (pgvector) fica desligada e a interface diz isso.
+  - A busca semântica é opcional, com vetores cifrados e removidos com a origem (ADR-008).
 - **Retenção configurável.**
   - Mensagens: 90 dias. Binários de áudio: 24 h após a transcrição. Auditoria: 180 dias. Backups: 14 dias.
   - O expurgo roda no scheduler.

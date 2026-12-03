@@ -22,6 +22,7 @@ Assistente pessoal que transforma conversas autorizadas em pendências, alertas,
 | `postgres`, `redis` | Banco (fonte de verdade) e broker, ambos em rede interna. |
 | `wa-collector` *(perfil `whatsapp`)* | Coletor experimental e não oficial, só leitura, opt-in (ADR-002). |
 | `transcriber` *(perfil `audio`)* | Transcrição local de áudios autorizados (faster-whisper, offline). |
+| `embedder` *(perfil `semantic`)* | Busca por significado com modelo local pequeno (fastembed, offline; ADR-008). |
 
 ## Pré-requisitos
 - Docker Engine 24+ com Docker Compose v2 (no Windows ou macOS, Docker Desktop).
@@ -64,10 +65,11 @@ Todas ficam desligadas até você ligar. Depois de editar o `.env`, rode `make u
 
 | Integração | Como ligar |
 |---|---|
-| **IA (LLM)** | `AI_MODE=provider`, `LLM_BASE_URL` (HTTPS), `LLM_MODEL`, `LLM_API_KEY`, `LLM_ALLOWED_HOSTS` e limites `AI_*`. Sem chave, o sistema continua usando regras. |
+| **IA (LLM)** | `AI_MODE=provider`, `LLM_BASE_URL` (HTTPS), `LLM_MODEL`, `LLM_API_KEY`, `LLM_ALLOWED_HOSTS` e limites `AI_*`. Sem chave, o sistema continua usando regras. Gemini via endpoint compatível: `LLM_BASE_URL=https://generativelanguage.googleapis.com/v1beta/openai` e `LLM_ALLOWED_HOSTS=generativelanguage.googleapis.com` (não testado com chave real; mesmo alerta de privacidade do plano gratuito). |
 | **Importar conversas do WhatsApp** | `WA_MODE=import`. No celular, exporte a conversa ("sem mídia") e envie em **Ajustes › Importar**. Só contatos autorizados são analisados. |
 | **Coletor WhatsApp Web** (experimental) | Leia o [ADR-002](docs/adr/ADR-002-integracao-whatsapp-e-riscos.md): não é oficial, pode violar os termos e a conta pode ser restringida. Use conta de teste. Configure `WA_MODE=web` e `COMPOSE_PROFILES=whatsapp`, rode `make up` e depois, em **Ajustes › Integrações**, confirme os riscos e leia o QR no celular. Autorize contato por contato. |
 | **Áudio** | Adicione `audio` em `COMPOSE_PROFILES`, `TRANSCRIBER_URL=http://transcriber:8010` e `WA_AUDIO_ENABLED=true`, e dê opt-in por contato. O modelo (`WHISPER_MODEL`, padrão `small`) é baixado uma vez. |
+| **Busca por significado** | **Local (recomendado, grátis, nada sai do servidor):** adicione `semantic` em `COMPOSE_PROFILES`, `EMBEDDINGS_MODE=local`, `EMBEDDINGS_URL=http://embedder:8020/v1` e `EMBEDDINGS_MODEL=sentence-transformers/paraphrase-multilingual-MiniLM-L12-v2`. **Gemini (externo):** `EMBEDDINGS_MODE=provider`, `EMBEDDINGS_URL=https://generativelanguage.googleapis.com/v1beta/openai`, `EMBEDDINGS_MODEL=gemini-embedding-001`, `EMBEDDINGS_DIMENSIONS=768` e `EMBEDDINGS_API_KEY`. Atenção: no plano gratuito do Gemini o conteúdo enviado pode ser usado pelo Google (confira os termos). Veja ADR-008. |
 | **Notificações push** | Exige HTTPS. Gere as chaves com `docker compose run --rm api junin gen-vapid`, preencha `VAPID_*`, `VAPID_SUBJECT=mailto:…` e `WEB_PUSH_ENABLED=true`, e ative em **Ajustes › Notificações**. |
 | **Grok Bot (MCP)** | `MCP_ENABLED=true`. Em **Ajustes › Integrações**, gere um token (leitura ou escrita) e cadastre no Grok Bot a URL `https://SEU-DOMINIO/mcp` com `Authorization: Bearer <token>`. Webhook de rotina: `GROK_WEBHOOK_*` (envia só IDs). |
 

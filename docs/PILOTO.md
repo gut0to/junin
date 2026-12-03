@@ -30,6 +30,12 @@ Use **conta secundária** e siga docs/04. Os passos:
 - [ ] Revogação de contato → nada novo entra; logout apaga a sessão.
 - [ ] Qualquer restrição na conta → desligar e registrar.
 
+## Busca por significado
+- [ ] Perfil `semantic` ativo (modo local). O status em Ajustes mostra os itens indexados.
+- [ ] Buscas reais por sinônimos ("pagar boleto" → "quitar fatura"): anotar acertos e resultados irrelevantes; ajustar `MARGIN`/`MIN_SCORE` se preciso.
+- [ ] Opcional: o modelo maior `paraphrase-multilingual-mpnet-base-v2` (≈1 GB) se a qualidade do pequeno não bastar.
+- [ ] Gemini só depois de conferir os termos de uso de dados do plano escolhido.
+
 ## IA e Grok Bot
 - [ ] LLM: chave e modelo configurados; alertas mostram fonte "IA"; limite de orçamento respeitado; com o provedor fora, voltam as regras.
 - [ ] MCP: token gerado, Grok Bot conectado a `https://DOMINIO/mcp`, leitura funcionando, escrita só com escopo `write`.

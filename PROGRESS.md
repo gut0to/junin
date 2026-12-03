@@ -36,5 +36,10 @@ Branch de entrega: `feat/junin-v1` (local, sem remoto e sem push).
   CI no GitHub (sem remoto aqui); HTTPS com domínio real; piloto de 1–2 semanas.
   Detalhes em docs/VALIDATION.md e docs/PILOTO.md.
 
+## rc.2 (2026-12-03)
+- R19 completo: busca por significado (ADR-008). Modelo local pequeno por padrão (serviço `embedder`, perfil `semantic`); Gemini e outros provedores compatíveis são opcionais.
+- Validação em docs/VALIDATION.md (seção rc.2): API com 148 testes, embedder com 6, web com 20, E2E 26/26 e stack de ponta a ponta com o modelo real.
+- Pendentes externos: Gemini com chave real; qualidade da busca no piloto.
+
 ## Estado
-Release candidata `v0.1.0-rc.1` pronta. Testes internos verdes. A publicação (remoto, push) fica com o proprietário.
+Release candidata `v0.1.0-rc.2` pronta, com todos os requisitos P0/P1 implementados e testados internamente. A publicação (remoto, push) fica com o proprietário.

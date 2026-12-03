@@ -138,6 +138,52 @@ Imagens base: python:3.12-slim-trixie (PSF/Debian), node:22.21.1-trixie-slim (MI
 | typing_extensions | 4.16.0 | PSF-2.0 |
 | uvicorn | 0.55.0 | BSD-3-Clause |
 
+## apps/embedder (Python)
+
+Modelo padrão: sentence-transformers/paraphrase-multilingual-MiniLM-L12-v2 (Apache-2.0).
+
+| Pacote | Versão | Licença |
+|---|---|---|
+| annotated-doc | 0.0.7 | MIT |
+| annotated-types | 0.8.0 | MIT |
+| anyio | 4.16.0 | MIT |
+| certifi | 2026.11.20 | MPL-2.0 |
+| charset-normalizer | 3.5.3 | MIT |
+| click | 8.5.1 | BSD-3-Clause |
+| colorama | 0.4.6 | BSD License |
+| fastapi | 0.165.0 | MIT |
+| fastembed | 0.9.1 | Apache-2.0 |
+| filelock | 4.3.2 | MIT |
+| flatbuffers | 25.12.19 | Apache 2.0 |
+| fsspec | 2026.9.0 | BSD-3-Clause |
+| h11 | 0.16.0 | MIT |
+| hf-xet | 1.8.0 | Apache-2.0 |
+| httpcore | 1.0.9 | BSD-3-Clause |
+| httpx | 0.29.0 | BSD-3-Clause |
+| huggingface_hub | 1.33.0 | Apache-2.0 |
+| idna | 3.20 | BSD-3-Clause |
+| loguru | 0.7.3 | MIT License |
+| mmh3 | 5.3.2 | MIT License |
+| numpy | 2.5.5 | BSD-3-Clause AND 0BSD AND MIT AND Zlib AND CC0-1.0 |
+| onnxruntime | 1.32.0 | MIT License |
+| opentelemetry-api | 1.45.3 | Apache-2.0 |
+| packaging | 26.4 | Apache-2.0 OR BSD-2-Clause |
+| pillow | 13.0.0 | MIT-CMU |
+| protobuf | 7.36.2 | 3-Clause BSD License |
+| py_rust_stemmers | 0.1.8 | MIT (metadado ausente; licença do repositório qdrant/py-rust-stemmers) |
+| pydantic | 2.14.4 | MIT |
+| pydantic_core | 2.50.5 | MIT |
+| pyyaml | 6.0.4 | MIT |
+| requests | 2.34.2 | Apache-2.0 |
+| starlette | 1.10.0 | BSD-3-Clause |
+| tokenizers | 0.23.3 | Apache Software License |
+| tqdm | 4.70.1 | MPL-2.0 AND MIT |
+| typing-inspection | 0.4.5 | MIT |
+| typing_extensions | 4.16.0 | PSF-2.0 |
+| urllib3 | 2.8.0 | MIT |
+| uvicorn | 0.55.0 | BSD-3-Clause |
+| win32_setctime | 1.2.1 | MIT license |
+
 ## apps/web (npm, produção)
 
 | Pacote | Versão | Licença |

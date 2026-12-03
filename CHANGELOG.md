@@ -2,6 +2,18 @@
 
 Formato baseado em [Keep a Changelog](https://keepachangelog.com/pt-BR/1.1.0/). Versionamento [SemVer](https://semver.org/lang/pt-BR/).
 
+## [0.1.0-rc.2] — 2026-12-03
+### Adicionado
+- **Busca por significado (R19, ADR-008)**, opcional:
+  - modo `local` com modelo pequeno multilíngue em CPU (serviço `embedder`, perfil `semantic`, offline, grátis, nada sai do servidor);
+  - modo `provider` para APIs compatíveis com OpenAI, como o Gemini, com orçamento e aviso na interface.
+- Resultados fundidos com a busca textual (RRF), marcados "por significado". Status real em Ajustes e na busca; o chat interno também usa a busca híbrida.
+- Vetores cifrados por linha e apagados com a origem: FK em cascata; revogar ou bloquear um contato apaga na hora; desligar a busca apaga todos.
+
+### Corrigido
+- E2E dependente do relógio: login a cada teste estourava o limite de login. Agora a sessão é reaproveitada, sem afrouxar o limite.
+- O lock da indexação agora fica numa conexão dedicada. Antes, o unlock podia cair em outra conexão do pool, e a indexação travaria.
+
 ## [0.1.0-rc.1] — 2026-12-03
 Primeira versão candidata. Testes internos verdes; validações externas pendentes (veja docs/VALIDATION.md e docs/PILOTO.md).
 

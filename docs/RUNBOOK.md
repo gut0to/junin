@@ -31,6 +31,12 @@ A inbox continua funcionando.
 
 As tentativas são limitadas; o payload nunca vai para o log.
 
+## Busca por significado (opcional, ADR-008)
+- Status em Ajustes › Integrações: modo, modelo e quantidade de itens indexados. A indexação roda a cada 2 min (Celery beat).
+- Modelo local fora do ar: a busca responde só por texto e avisa. Veja `make logs SERVICE=embedder`.
+- Trocar de modelo reindexa tudo aos poucos (256 itens por passada). Desligar (`EMBEDDINGS_MODE=disabled`) apaga os vetores na passada seguinte.
+- Modo `provider` (ex.: Gemini): os textos saem do servidor e o uso entra no orçamento da IA. Com o orçamento estourado, nada é enviado.
+
 ## Backup e restauração
 - **Backup:** `make backup` gera `junin-backup-<UTC>.jbk` (AES-256-GCM, chave `BACKUP_ENCRYPTION_KEY`) e um `.manifest.json` com checksum e contagens.
   - Não inclui sessão do WhatsApp nem `.env`.
