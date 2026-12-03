@@ -7,10 +7,10 @@ ROOT="$(pwd)"
 
 step() { printf '\n==> %s\n' "$*"; }
 
-step "Dependências de teste (Postgres/Redis isolados em 127.0.0.1)"
+step "Test dependencies (isolated Postgres/Redis on 127.0.0.1)"
 docker compose -f compose.test.yml up -d --wait
 
-step "API: ruff, mypy, pytest (com cobertura)"
+step "API: ruff, mypy, pytest (with coverage)"
 cd "$ROOT/apps/api"
 uv sync --frozen
 uv run ruff check .
@@ -50,7 +50,7 @@ npm run typecheck
 npm test
 npm run build
 
-step "Compose: validação da configuração"
+step "Compose: configuration validation"
 cd "$ROOT"
 if [ -f .env ]; then docker compose config --quiet; else POSTGRES_PASSWORD=check docker compose --env-file .env.example config --quiet; fi
 

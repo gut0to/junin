@@ -19,12 +19,12 @@ env:
 
 jobs:
   secrets:
-    name: Varredura de segredos (gitleaks)
+    name: Secret scan (gitleaks)
     runs-on: ubuntu-24.04
     steps:
       - uses: actions/checkout@08eba0b27e820071cde6df949e0beb9ba4906955 # v4.3.0
         with: { fetch-depth: 0 }
-      - name: gitleaks (histórico completo)
+      - name: gitleaks (full history)
         run: docker run --rm -v "$PWD:/repo" ghcr.io/gitleaks/gitleaks:v8.28.0 git /repo --config /repo/.gitleaks.toml --redact --no-banner
 
   api:
@@ -53,7 +53,7 @@ jobs:
       - run: uv run pytest -q -rs
 
   api-image:
-    name: Imagem da API + backup/restore (pg_dump 17)
+    name: API image + backup/restore (pg_dump 17)
     runs-on: ubuntu-24.04
     steps:
       - uses: actions/checkout@08eba0b27e820071cde6df949e0beb9ba4906955 # v4.3.0
@@ -144,7 +144,7 @@ jobs:
           retention-days: 7
 
   compose:
-    name: Docker Compose (config + build de todas as imagens)
+    name: Docker Compose (config + build of every image)
     runs-on: ubuntu-24.04
     steps:
       - uses: actions/checkout@08eba0b27e820071cde6df949e0beb9ba4906955 # v4.3.0

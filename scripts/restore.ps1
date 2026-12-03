@@ -7,25 +7,25 @@ Set-Location (Join-Path $PSScriptRoot "..")
 function Invoke-Compose { & docker compose @args; if ($LASTEXITCODE -ne 0) { throw "docker compose $($args -join ' ') falhou" } }
 
 $name = Split-Path $File -Leaf
-if ($name -notmatch '^junin-backup-.*\.jbk$') { throw "Arquivo de backup inválido: $name" }
+if ($name -notmatch '^junin-backup-.*\.jbk$') { throw "Invalid backup file: $name" }
 if (Test-Path $File -PathType Leaf) {
   $manifest = Join-Path (Split-Path $File -Parent) ($name -replace '\.jbk$', '.manifest.json')
-  if (-not (Test-Path $manifest)) { throw "Manifesto não encontrado ao lado do arquivo ($manifest)." }
+  if (-not (Test-Path $manifest)) { throw "Manifest not found next to the file ($manifest)." }
   Invoke-Compose cp $File "api:/backups/$name"
   Invoke-Compose cp $manifest "api:/backups/$($name -replace '\.jbk$', '.manifest.json')"
 }
 
-Write-Host "ATENÇÃO: a restauração SUBSTITUI os dados atuais do Junin pelo conteúdo de $name."
-Write-Host "Antes disso será feito um backup de segurança do estado atual."
-$answer = Read-Host "Digite RESTAURAR para continuar"
-if ($answer -ne "RESTAURAR") { Write-Host "Cancelado."; exit 1 }
+Write-Host "WARNING: restoring REPLACES the current Junin data with the contents of $name."
+Write-Host "A safety backup of the current state is taken first."
+$answer = Read-Host "Type RESTORE to continue"
+if ($answer -ne "RESTORE") { Write-Host "Cancelled."; exit 1 }
 
-Write-Host "1/4 Backup de segurança do estado atual..."
+Write-Host "1/4 Safety backup of the current state..."
 Invoke-Compose exec -T api junin backup
-Write-Host "2/4 Parando serviços que escrevem no banco..."
+Write-Host "2/4 Stopping services that write to the database..."
 Invoke-Compose stop caddy api worker beat dispatcher
-Write-Host "3/4 Restaurando (checksum, migrações, tombstones e contagens)..."
+Write-Host "3/4 Restoring (checksum, migrations, tombstones and counts)..."
 Invoke-Compose run --rm --no-deps -T migrate junin restore "/backups/$name" --yes
-Write-Host "4/4 Subindo os serviços novamente..."
+Write-Host "4/4 Starting the services again..."
 Invoke-Compose up -d --wait
-Write-Host "Restauração concluída. Confira o painel e o status dos serviços."
+Write-Host "Restore complete. Check the dashboard and the service status."

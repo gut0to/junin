@@ -6,10 +6,10 @@ set -eu
 cd "$(dirname "$0")/.."
 
 if [ -e .env ]; then
-  echo "Já existe um .env; nada foi alterado. Para recomeçar, mova o arquivo atual para fora do projeto."
+  echo "A .env already exists; nothing was changed. To start over, move the current file out of the project."
   exit 0
 fi
-command -v openssl >/dev/null 2>&1 || { echo "openssl é necessário para gerar os segredos." >&2; exit 1; }
+command -v openssl >/dev/null 2>&1 || { echo "openssl is required to generate the secrets." >&2; exit 1; }
 
 DOMAIN="${1:-${JUNIN_DOMAIN:-}}"
 rand_url() { openssl rand -base64 "$1" | tr '+/' '-_' | tr -d '=\n'; }
@@ -32,7 +32,7 @@ set_kv WA_SERVICE_TOKEN "$(rand_url 48)"
 set_kv WA_HMAC_KEY "$(rand_url 48)"
 
 if [ -n "$DOMAIN" ]; then
-  case "$DOMAIN" in *[!A-Za-z0-9.-]*) echo "Domínio inválido: use apenas o nome, ex.: junin.exemplo.com.br" >&2; exit 1 ;; esac
+  case "$DOMAIN" in *[!A-Za-z0-9.-]*) echo "Invalid domain: use the bare name, e.g. junin.example.com" >&2; exit 1 ;; esac
   set_kv APP_ENV production
   set_kv APP_BASE_URL "https://$DOMAIN"
   set_kv ALLOWED_ORIGINS "https://$DOMAIN"
@@ -44,10 +44,10 @@ fi
 mv "$tmp" .env
 chmod 600 .env
 trap - EXIT
-echo ".env criado com segredos novos (permissão 600)."
-echo "IMPORTANTE: guarde uma cópia de DATA_ENCRYPTION_KEY e BACKUP_ENCRYPTION_KEY fora deste servidor."
+echo ".env created with fresh secrets (mode 600)."
+echo "IMPORTANT: keep a copy of DATA_ENCRYPTION_KEY and BACKUP_ENCRYPTION_KEY off this server."
 if [ -n "$DOMAIN" ]; then
-  echo "Modo produção para https://$DOMAIN — aponte o DNS para este servidor antes de 'make up'."
+  echo "Production mode for https://$DOMAIN: point DNS at this server before 'make up'."
 else
-  echo "Modo local: após 'make up', acesse http://localhost:8080"
+  echo "Local mode: after 'make up', open http://localhost:8080"
 fi

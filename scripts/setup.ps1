@@ -5,7 +5,7 @@ $ErrorActionPreference = "Stop"
 Set-Location (Join-Path $PSScriptRoot "..")
 
 if (Test-Path ".env") {
-  Write-Host "Já existe um .env; nada foi alterado. Para recomeçar, mova o arquivo atual para fora do projeto."
+  Write-Host "A .env already exists; nothing was changed. To start over, move the current file out of the project."
   exit 0
 }
 
@@ -31,7 +31,7 @@ $values = [ordered]@{
   WA_HMAC_KEY           = New-UrlSecret 48
 }
 if ($Domain) {
-  if ($Domain -notmatch '^[A-Za-z0-9.-]+$') { throw "Domínio inválido: use apenas o nome, ex.: junin.exemplo.com.br" }
+  if ($Domain -notmatch '^[A-Za-z0-9.-]+$') { throw "Invalid domain: use the bare name, e.g. junin.example.com" }
   $values.APP_ENV = "production"
   $values.APP_BASE_URL = "https://$Domain"
   $values.ALLOWED_ORIGINS = "https://$Domain"
@@ -53,6 +53,6 @@ $lines = Get-Content ".env.example" -Encoding UTF8 | ForEach-Object {
 # Restrict the file to the current user.
 icacls ".env" /inheritance:r /grant:r "$($env:USERNAME):(R,W)" | Out-Null
 
-Write-Host ".env criado com segredos novos (acesso restrito ao seu usuário)."
-Write-Host "IMPORTANTE: guarde uma cópia de DATA_ENCRYPTION_KEY e BACKUP_ENCRYPTION_KEY fora deste computador."
-if ($Domain) { Write-Host "Modo produção para https://$Domain" } else { Write-Host "Modo local: após subir, acesse http://localhost:8080" }
+Write-Host ".env created with fresh secrets (access restricted to your user)."
+Write-Host "IMPORTANT: keep a copy of DATA_ENCRYPTION_KEY and BACKUP_ENCRYPTION_KEY off this computer."
+if ($Domain) { Write-Host "Production mode for https://$Domain" } else { Write-Host "Local mode: once it is up, open http://localhost:8080" }

@@ -19,7 +19,7 @@ x-app: &app
     target: runtime
   env_file: [.env]
   environment:
-    DATABASE_URL: postgresql+psycopg://${POSTGRES_USER:-junin}:${POSTGRES_PASSWORD:?defina POSTGRES_PASSWORD no .env (make setup)}@postgres:5432/${POSTGRES_DB:-junin}
+    DATABASE_URL: postgresql+psycopg://${POSTGRES_USER:-junin}:${POSTGRES_PASSWORD:?set POSTGRES_PASSWORD in .env (make setup)}@postgres:5432/${POSTGRES_DB:-junin}
     REDIS_URL: redis://redis:6379/0
     MEDIA_DIR: /data/media
     TOMBSTONE_FILE: /data/tombstones/tombstones.jsonl
@@ -42,7 +42,7 @@ services:
     environment:
       POSTGRES_DB: ${POSTGRES_DB:-junin}
       POSTGRES_USER: ${POSTGRES_USER:-junin}
-      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?defina POSTGRES_PASSWORD no .env (make setup)}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?set POSTGRES_PASSWORD in .env (make setup)}
     volumes: [pgdata:/var/lib/postgresql/data]
     healthcheck:
       test: ["CMD-SHELL", "pg_isready -U $${POSTGRES_USER} -d $${POSTGRES_DB}"]
@@ -219,7 +219,7 @@ services:
     networks: [backend]
     deploy: { resources: { limits: { memory: 2g, cpus: "2.0" } } }
 
-  # Busca por significado com modelo local pequeno (ADR-008). Perfil opcional `semantic`.
+  # Semantic search with a small local model. Optional profile `semantic`.
   embedder-model:
     <<: *hardening
     profiles: ["semantic"]

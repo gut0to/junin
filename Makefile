@@ -1,4 +1,4 @@
-# Junin — atalhos de operação. No Windows sem make, veja os comandos equivalentes no README.
+# Junin operation shortcuts. On Windows without make, see the equivalent commands in the README.
 SHELL := /bin/sh
 COMPOSE ?= docker compose
 # Git Bash on Windows: keep container paths such as /backups untouched.
@@ -6,52 +6,52 @@ export MSYS_NO_PATHCONV := 1
 
 .PHONY: help setup up down status logs create-owner seed-demo backup backups restore check e2e test-deps test-deps-down backup-test
 
-help: ## Lista os comandos
+help: ## List the commands
 	@grep -E '^[a-z-]+:.*## ' $(MAKEFILE_LIST) | awk 'BEGIN{FS=":.*## "}{printf "  make %-15s %s\n", $$1, $$2}'
 
-setup: ## Gera .env com segredos (não sobrescreve). Produção: make setup DOMAIN=seu.dominio
+setup: ## Create .env with secrets (never overwrites). Production: make setup DOMAIN=your.domain
 	sh scripts/setup.sh $(DOMAIN)
 
-up: ## Build + migrações + serviços (perfis opcionais via COMPOSE_PROFILES no .env)
+up: ## Build + migrations + services (optional profiles via COMPOSE_PROFILES in .env)
 	$(COMPOSE) up -d --build --wait
 
-down: ## Para os serviços (volumes e dados são preservados)
+down: ## Stop the services (volumes and data are kept)
 	$(COMPOSE) down
 
-status: ## Estado dos serviços e prontidão da API
+status: ## Service state and API readiness
 	$(COMPOSE) ps
 	$(COMPOSE) exec -T api python -c "import urllib.request; print(urllib.request.urlopen('http://127.0.0.1:8000/health/ready', timeout=5).read().decode())"
 
-logs: ## Logs recentes (sem conteúdo de mensagens). SERVICE=api para filtrar
+logs: ## Recent logs (no message content). SERVICE=api to filter
 	$(COMPOSE) logs --tail=200 -f $(SERVICE)
 
-create-owner: ## Cria o titular (senha pedida no terminal, nunca em argumento)
+create-owner: ## Create the owner (password asked in the terminal, never as an argument)
 	$(COMPOSE) exec api junin create-owner
 
-seed-demo: ## Dados fictícios de demonstração (recusado em produção)
+seed-demo: ## Fictitious demo data (refused in production)
 	$(COMPOSE) exec api junin seed-demo --yes
 
-backup: ## Backup cifrado + manifesto/checksum no volume de backups
+backup: ## Encrypted backup + manifest/checksum in the backups volume
 	$(COMPOSE) exec -T api junin backup
 
-backups: ## Lista os backups disponíveis
+backups: ## List available backups
 	$(COMPOSE) exec -T api ls -l /backups
 
-restore: ## Restaura um backup: make restore FILE=junin-backup-....jbk (pede confirmação)
+restore: ## Restore a backup: make restore FILE=junin-backup-....jbk (asks for confirmation)
 	sh scripts/restore.sh $(FILE)
 
-check: ## Lint, typecheck, testes unitários/integração e builds
+check: ## Lint, typecheck, unit/integration tests and builds
 	sh scripts/check.sh
 
-e2e: ## Testes ponta a ponta (Playwright) em ambiente isolado
+e2e: ## End-to-end tests (Playwright) in an isolated environment
 	sh scripts/e2e.sh
 
-backup-test: ## Roda o teste de backup/restore dentro da imagem da API (pg_dump 17)
+backup-test: ## Run the backup/restore test inside the API image (pg_dump 17)
 	$(COMPOSE) -f compose.test.yml up -d --wait
 	sh scripts/backup-test.sh
 
-test-deps: ## Sobe apenas Postgres/Redis de teste (127.0.0.1:55432 / 56379)
+test-deps: ## Start only the test Postgres/Redis (127.0.0.1:55432 / 56379)
 	$(COMPOSE) -f compose.test.yml up -d --wait
 
-test-deps-down: ## Remove Postgres/Redis de teste
+test-deps-down: ## Remove the test Postgres/Redis
 	$(COMPOSE) -f compose.test.yml down
