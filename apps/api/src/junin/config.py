@@ -54,6 +54,8 @@ class Settings(BaseSettings):
     llm_timeout_seconds: float = 30.0
     llm_allowed_hosts: str = "api.x.ai"
     ai_daily_token_limit: int = 2_000_000
+    # Gemini free tier allows 500 requests/day; stay under it so the day never ends in 429s. 0 = no cap.
+    ai_daily_request_limit: int = 450
     ai_monthly_cost_limit_usd: float = 10.0
     ai_cost_per_1k_input_usd: float = 0.0
     ai_cost_per_1k_output_usd: float = 0.0

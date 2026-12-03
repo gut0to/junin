@@ -366,6 +366,8 @@ def budget_status(db: Session, workspace_id: uuid.UUID) -> tuple[bool, str | Non
     used_today = (row.tokens_in + row.tokens_out) if row else 0
     if used_today >= prefs.daily_token_limit():
         return False, "daily_token_budget"
+    if row and get_settings().ai_daily_request_limit and row.requests >= get_settings().ai_daily_request_limit:
+        return False, "daily_request_budget"
     month_start = date(today.year, today.month, 1)
     month_cost = db.scalar(select(func.coalesce(func.sum(UsageDaily.cost_usd), 0.0)).where(UsageDaily.workspace_id == workspace_id, UsageDaily.day >= month_start)) or 0.0
     if month_cost >= prefs.monthly_cost_limit() and prefs.monthly_cost_limit() > 0:

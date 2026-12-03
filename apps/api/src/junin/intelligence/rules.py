@@ -160,6 +160,15 @@ class Candidate:
         }
 
 
+WHEN = re.compile(r"(\d{1,2}h\d{0,2}|\d{1,2}:\d{2}|\d{1,2}/\d{1,2}|hoje|amanha|depois de amanha|segunda|terca|quarta|quinta|sexta|sabado|domingo|semana que vem|proxima semana|mes que vem|fim do dia|final do dia)")
+SIGNALS = (CANCEL, MEETING, COLLECTION, PRESSURE, REQUEST, OWNER_PROMISE, CONTACT_PROMISE, FOLLOW_UP_OUT, DEADLINE_UNTIL, OBLIGATION_VERBS, DEADLINE_WORDS, RESOLUTION, CONFIRM, WHEN)
+
+
+def has_signal(norm: str) -> bool:
+    """Cheap gate before the LLM: any hint of a request, promise, meeting, charge, date or status change."""
+    return any(p.search(norm) for p in SIGNALS)
+
+
 def is_casual(norm: str) -> bool:
     rest = CASUAL_PHRASES.sub(" ", norm)
     return re.sub(r"[\W_]+", "", rest) == ""
