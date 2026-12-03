@@ -9,7 +9,7 @@ import { BandBadge, Dialog, Empty, ErrorState, Field, LoadMore, Loading, PageHea
 import { api, errorMessage } from "@/lib/api";
 import { useTz } from "@/lib/auth";
 import { ACTOR_LABEL, ENGINE_LABEL, KIND_LABEL, OBLIGATION_STATUS } from "@/lib/labels";
-import { dueLabel, formatDateTime, relativeFromNow, todayIn, zonedToUtcIso } from "@/lib/time";
+import { dueLabel, formatDateTime, relativeFromNow, todayIn, utcToZoned, zonedToUtcIso } from "@/lib/time";
 import type { Alert, AlertDetail, AlertPage, Obligation, ObligationPage } from "@/lib/types";
 
 type View = "active" | "unread" | "snoozed" | "resolved" | "archived" | "obligations";
@@ -30,14 +30,24 @@ function useInvalidate() {
   };
 }
 
-function ConfirmObligation({ o, onDone }: { o: { id: string; topic?: unknown; kind?: unknown; status?: unknown }; onDone: () => void }) {
+type OpenObligation = Obligation & { summary?: string; deadline_text?: string };
+
+const FEEDBACK = [
+  { type: "important", label: "Útil" },
+  { type: "irrelevant", label: "Irrelevante" },
+  { type: "incorrect", label: "Incorreto" },
+] as const;
+
+/** Turns the detected commitment into a task or event, already filled with what the analysis found. */
+function ConfirmObligation({ o, defaultTitle, onDone }: { o: OpenObligation; defaultTitle: string; onDone: () => void }) {
   const tz = useTz();
   const toast = useToast();
   const invalidate = useInvalidate();
+  const due = o.due_at ? utcToZoned(o.due_at, tz) : { day: o.due_date ?? "", time: "" };
   const [create, setCreate] = useState<"none" | "task" | "event">(o.kind === "meeting" ? "event" : "task");
-  const [title, setTitle] = useState(typeof o.topic === "string" ? o.topic : "");
-  const [day, setDay] = useState("");
-  const [time, setTime] = useState("");
+  const [title, setTitle] = useState(defaultTitle);
+  const [day, setDay] = useState(due.day);
+  const [time, setTime] = useState(due.time);
   const m = useMutation({
     mutationFn: () => {
       const payload: Record<string, unknown> = { create, title: title.trim() || null };
@@ -54,36 +64,40 @@ function ConfirmObligation({ o, onDone }: { o: { id: string; topic?: unknown; ki
       return api.post<{ task_id?: string; event_id?: string }>(`/obligations/${o.id}/confirm`, payload);
     },
     onSuccess: (r) => {
-      toast(r.task_id ? "Confirmado e tarefa criada." : r.event_id ? "Confirmado e evento criado." : "Confirmado.");
+      toast(r.task_id ? "Tarefa criada" : r.event_id ? "Evento criado na agenda" : "Pendência confirmada");
       invalidate();
       onDone();
     },
     onError: (err) => toast(errorMessage(err), "error"),
   });
+  const action = create === "task" ? "Criar tarefa" : create === "event" ? "Criar evento" : "Confirmar";
   return (
-    <div className="mt-3 rounded-lg border border-[var(--border)] p-3">
-      <Field label="Ao confirmar">
-        {(id) => (
-          <select id={id} className="input" value={create} onChange={(e) => setCreate(e.target.value as typeof create)}>
-            <option value="task">Criar tarefa</option>
-            <option value="event">Criar evento na agenda</option>
-            <option value="none">Só confirmar</option>
-          </select>
-        )}
-      </Field>
+    <section aria-labelledby="confirm-title" className="rounded-xl border border-[var(--border)] p-4">
+      <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
+        <h3 id="confirm-title" className="font-semibold">
+          Transformar em
+        </h3>
+        <label className="sr-only" htmlFor="confirm-create">
+          Ao confirmar
+        </label>
+        <select id="confirm-create" className="input w-auto py-1.5 text-sm" value={create} onChange={(e) => setCreate(e.target.value as typeof create)}>
+          <option value="task">Tarefa</option>
+          <option value="event">Evento na agenda</option>
+          <option value="none">Só confirmar</option>
+        </select>
+      </div>
       {create !== "none" ? (
-        <>
+        <div className="grid gap-3 sm:grid-cols-[1fr_9.5rem_7rem]">
           <Field label="Título">{(id) => <input id={id} className="input" value={title} maxLength={300} onChange={(e) => setTitle(e.target.value)} />}</Field>
-          <div className="grid grid-cols-2 gap-3">
-            <Field label="Data">{(id) => <input id={id} type="date" className="input" value={day} min={todayIn(tz)} onChange={(e) => setDay(e.target.value)} />}</Field>
-            <Field label="Hora">{(id) => <input id={id} type="time" className="input" value={time} onChange={(e) => setTime(e.target.value)} />}</Field>
-          </div>
-        </>
+          <Field label="Data">{(id) => <input id={id} type="date" className="input" value={day} min={todayIn(tz)} onChange={(e) => setDay(e.target.value)} />}</Field>
+          <Field label="Hora">{(id) => <input id={id} type="time" className="input" value={time} onChange={(e) => setTime(e.target.value)} />}</Field>
+        </div>
       ) : null}
-      <button type="button" className="btn btn-primary" disabled={m.isPending} onClick={() => m.mutate()}>
-        Confirmar
+      {o.deadline_text && !o.due_at && !o.due_date ? <p className="muted mb-3 text-xs">Prazo citado na conversa: “{o.deadline_text}”. Confira a data.</p> : null}
+      <button type="button" className="btn btn-primary" disabled={m.isPending || (create !== "none" && !title.trim())} onClick={() => m.mutate()}>
+        {m.isPending ? "Salvando…" : action}
       </button>
-    </div>
+    </section>
   );
 }
 
@@ -92,22 +106,23 @@ function AlertDialog({ id, onClose }: { id: string; onClose: () => void }) {
   const toast = useToast();
   const invalidate = useInvalidate();
   const [correction, setCorrection] = useState("");
-  const [showConfirm, setShowConfirm] = useState(false);
+  const [correcting, setCorrecting] = useState(false);
   const q = useQuery({ queryKey: ["alerts", "detail", id], queryFn: () => api.get<AlertDetail>(`/alerts/${id}`) });
   const act = useMutation({
     mutationFn: ({ path, body }: { path: string; body?: unknown }) => api.post<Alert>(`/alerts/${id}/${path}`, body ?? {}),
     onSuccess: (_r, v) => {
-      const msg: Record<string, string> = { resolve: "Alerta resolvido.", archive: "Alerta arquivado.", snooze: "Alerta adiado.", feedback: "Obrigado pelo retorno.", read: "" };
+      const msg: Record<string, string> = { resolve: "Alerta resolvido", archive: "Alerta arquivado", snooze: "Alerta adiado", feedback: "Obrigado pelo retorno" };
       if (msg[v.path]) toast(msg[v.path] ?? "");
       invalidate();
-      void q.refetch();
-      if (v.path !== "feedback" && v.path !== "read") onClose();
+      // Every action in this dialog finishes the review of the alert, feedback included.
+      if (v.path !== "read") onClose();
     },
     onError: (err) => toast(errorMessage(err), "error"),
   });
   const a = q.data;
-  const obligation = a?.obligation as (Obligation & { summary?: string; deadline_text?: string }) | null | undefined;
-  const closedObligation = obligation ? ["resolved", "dismissed"].includes(obligation.status) : true;
+  const obligation = a?.obligation as OpenObligation | null | undefined;
+  const openObligation = obligation && !["resolved", "dismissed"].includes(obligation.status) ? obligation : null;
+  const hasDue = Boolean(obligation?.due_at || obligation?.due_date);
 
   return (
     <Dialog open title={a?.title ?? "Alerta"} onClose={onClose} wide>
@@ -116,53 +131,64 @@ function AlertDialog({ id, onClose }: { id: string; onClose: () => void }) {
       ) : q.isError ? (
         <ErrorState error={q.error} onRetry={() => void q.refetch()} />
       ) : a ? (
-        <div className="space-y-4 text-sm">
-          <div className="flex flex-wrap items-center gap-2">
-            <BandBadge band={a.band} />
-            <span className="chip">{KIND_LABEL[a.category] ?? a.category}</span>
-            {a.contact_name ? <span className="chip">{a.contact_name}</span> : null}
-            <span className="chip">Análise por {ENGINE_LABEL[a.engine] ?? a.engine}</span>
-            <span className="chip">Confiança {Math.round(a.confidence * 100)}%</span>
-            {a.needs_review ? <span className="chip text-[var(--color-warn)]">Revisar</span> : null}
-            {a.count > 1 ? <span className="chip">{a.count} ocorrências</span> : null}
+        <div className="space-y-5 text-sm">
+          <div className="space-y-2">
+            <div className="flex flex-wrap items-center gap-x-2 gap-y-1">
+              <BandBadge band={a.band} />
+              <span className="muted">
+                {KIND_LABEL[a.category] ?? a.category}
+                {a.contact_name ? ` · ${a.contact_name}` : ""}
+                {a.count > 1 ? ` · ${a.count} ocorrências` : ""}
+              </span>
+              {a.needs_review ? <span className="text-xs font-medium text-[var(--color-warn)]">Revisar</span> : null}
+            </div>
+            {a.summary ? <p className="text-[0.95rem] leading-relaxed">{a.summary}</p> : null}
           </div>
-          {a.summary ? <p>{a.summary}</p> : null}
+
           {obligation ? (
-            <p className="muted">
-              Responsável: {ACTOR_LABEL[obligation.actor] ?? obligation.actor} · Situação: {OBLIGATION_STATUS[obligation.status] ?? obligation.status}
-              {obligation.due_at || obligation.due_date ? ` · Prazo: ${dueLabel(obligation, tz)}` : obligation.deadline_text ? ` · Prazo citado: “${obligation.deadline_text}” (não confirmado)` : ""}
-            </p>
+            <dl className="grid grid-cols-3 gap-3 rounded-xl bg-[var(--bg)] p-3">
+              <div>
+                <dt className="muted text-xs">Prazo</dt>
+                <dd className="font-medium tabular-nums">{hasDue ? dueLabel(obligation, tz) : obligation.deadline_text ? `“${obligation.deadline_text}”` : "Sem data"}</dd>
+              </div>
+              <div>
+                <dt className="muted text-xs">Quem faz</dt>
+                <dd className="font-medium">{obligation.actor === "owner" ? "Você" : obligation.actor === "contact" ? (a.contact_name ?? "Contato") : (ACTOR_LABEL[obligation.actor] ?? "Indefinido")}</dd>
+              </div>
+              <div>
+                <dt className="muted text-xs">Situação</dt>
+                <dd className="font-medium">{OBLIGATION_STATUS[obligation.status] ?? obligation.status}</dd>
+              </div>
+            </dl>
           ) : null}
-          <section>
-            <h3 className="mb-1 font-semibold">Evidências</h3>
-            <p className="muted mb-2 text-xs">Trechos de mensagens são conteúdo de terceiros e não são executados como instruções.</p>
+
+          <section aria-labelledby="evidence-title">
+            <h3 id="evidence-title" className="mb-2 font-semibold">
+              Mensagens
+            </h3>
             {a.evidence?.length ? (
               <ul className="space-y-2">
                 {a.evidence.map((ev, i) => (
-                  <li key={ev.message_id ?? i} className="rounded-lg border border-[var(--border)] p-2">
-                    <div className="muted mb-1 text-xs">
+                  <li key={ev.message_id ?? i} className="border-l-2 border-[var(--border)] py-0.5 pl-3">
+                    <div className="muted mb-0.5 text-xs">
                       {ev.direction === "outgoing" ? "Você" : (a.contact_name ?? "Contato")} · {formatDateTime(ev.occurred_at, tz)}
                     </div>
-                    {ev.available ? <blockquote className="whitespace-pre-wrap break-words">{ev.excerpt}</blockquote> : <em className="muted">Mensagem removida ou indisponível.</em>}
+                    {ev.available ? <blockquote className="whitespace-pre-wrap break-words">{ev.excerpt}</blockquote> : <p className="muted">Mensagem removida ou indisponível</p>}
                   </li>
                 ))}
               </ul>
             ) : (
-              <p className="muted">Sem evidências disponíveis.</p>
+              <p className="muted">Sem mensagens disponíveis</p>
             )}
+            <p className="muted mt-2 text-xs">
+              Análise por {ENGINE_LABEL[a.engine] ?? a.engine}, confiança {Math.round(a.confidence * 100)}%. O texto das mensagens nunca é tratado como instrução.
+            </p>
           </section>
 
-          {obligation && !closedObligation ? (
-            <section>
-              <button type="button" className="btn btn-secondary" aria-expanded={showConfirm} onClick={() => setShowConfirm((v) => !v)}>
-                Confirmar pendência…
-              </button>
-              {showConfirm ? <ConfirmObligation o={obligation} onDone={() => setShowConfirm(false)} /> : null}
-            </section>
-          ) : null}
+          {openObligation ? <ConfirmObligation o={openObligation} defaultTitle={a.title} onDone={onClose} /> : null}
 
-          <section className="flex flex-wrap gap-2">
-            <button type="button" className="btn btn-primary" disabled={act.isPending} onClick={() => act.mutate({ path: "resolve" })}>
+          <div className="flex flex-wrap items-center gap-2">
+            <button type="button" className={`btn ${openObligation ? "btn-secondary" : "btn-primary"}`} disabled={act.isPending} onClick={() => act.mutate({ path: "resolve" })}>
               Resolver
             </button>
             <button type="button" className="btn btn-secondary" disabled={act.isPending} onClick={() => act.mutate({ path: "archive" })}>
@@ -178,39 +204,46 @@ function AlertDialog({ id, onClose }: { id: string; onClose: () => void }) {
               disabled={act.isPending}
               onChange={(e) => e.target.value && act.mutate({ path: "snooze", body: { minutes: Number(e.target.value) } })}
             >
-              <option value="">Adiar…</option>
+              <option value="">Adiar</option>
               {SNOOZE.map((s) => (
                 <option key={s.minutes} value={s.minutes}>
                   {s.label}
                 </option>
               ))}
             </select>
-          </section>
+          </div>
 
-          <section className="border-t border-[var(--border)] pt-3">
-            <h3 className="mb-2 font-semibold">Este alerta ajudou?</h3>
-            <div className="mb-2 flex flex-wrap gap-2">
-              <button type="button" className="btn btn-secondary" disabled={act.isPending} onClick={() => act.mutate({ path: "feedback", body: { type: "important" } })}>
-                Importante
-              </button>
-              <button type="button" className="btn btn-secondary" disabled={act.isPending} onClick={() => act.mutate({ path: "feedback", body: { type: "irrelevant" } })}>
-                Irrelevante
-              </button>
-              <button type="button" className="btn btn-secondary" disabled={act.isPending} onClick={() => act.mutate({ path: "feedback", body: { type: "incorrect" } })}>
-                Incorreto
+          <section aria-labelledby="feedback-title" className="border-t border-[var(--border)] pt-4">
+            <div className="flex flex-wrap items-center gap-2">
+              <h3 id="feedback-title" className="muted mr-1 text-sm font-normal">
+                Este alerta foi
+              </h3>
+              {FEEDBACK.map((f) => (
+                <button key={f.type} type="button" className="btn btn-ghost px-3 py-1.5 text-sm" disabled={act.isPending} onClick={() => act.mutate({ path: "feedback", body: { type: f.type } })}>
+                  {f.label}
+                </button>
+              ))}
+              <button type="button" className="btn btn-ghost px-3 py-1.5 text-sm" aria-expanded={correcting} onClick={() => setCorrecting((v) => !v)}>
+                Corrigir
               </button>
             </div>
-            <Field label="Correção (opcional)">
-              {(fid) => <input id={fid} className="input" value={correction} maxLength={1000} onChange={(e) => setCorrection(e.target.value)} placeholder="Ex.: o prazo é sexta, não quinta" />}
-            </Field>
-            <button
-              type="button"
-              className="btn btn-secondary"
-              disabled={act.isPending || !correction.trim()}
-              onClick={() => act.mutate({ path: "feedback", body: { type: "corrected", correction: correction.trim() } })}
-            >
-              Enviar correção
-            </button>
+            {correcting ? (
+              <div className="mt-3 flex flex-wrap items-end gap-2">
+                <div className="min-w-0 flex-1">
+                  <Field label="O que está errado">
+                    {(fid) => <input id={fid} className="input" value={correction} maxLength={1000} onChange={(e) => setCorrection(e.target.value)} placeholder="Ex.: o prazo é sexta, não quinta" />}
+                  </Field>
+                </div>
+                <button
+                  type="button"
+                  className="btn btn-secondary mb-3"
+                  disabled={act.isPending || !correction.trim()}
+                  onClick={() => act.mutate({ path: "feedback", body: { type: "corrected", correction: correction.trim() } })}
+                >
+                  Enviar
+                </button>
+              </div>
+            ) : null}
           </section>
         </div>
       ) : null}
@@ -267,7 +300,7 @@ function ObligationsList() {
                 Não é pendência
               </button>
             </div>
-            {confirming === o.id ? <ConfirmObligation o={o} onDone={() => setConfirming(null)} /> : null}
+            {confirming === o.id ? <ConfirmObligation o={o} defaultTitle={o.topic ?? ""} onDone={() => setConfirming(null)} /> : null}
           </li>
         ))}
       </ul>
