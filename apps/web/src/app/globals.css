@@ -53,6 +53,11 @@ body {
   color: var(--fg);
 }
 
+* {
+  scrollbar-width: thin;
+  scrollbar-color: color-mix(in srgb, var(--fg) 18%, transparent) transparent;
+}
+
 body {
   font-family: var(--font-sans);
   -webkit-font-smoothing: antialiased;
@@ -172,15 +177,12 @@ body {
     font-weight: 500;
     margin-bottom: 0.375rem;
   }
-  /* Signature: deadlines and counts in tabular mono, like a date stamp. */
+  /* Signature: deadlines and counts as quiet tabular figures, like a date stamp. */
   .due {
-    font-family: var(--font-mono);
     font-variant-numeric: tabular-nums;
     font-size: 0.75rem;
-    letter-spacing: 0.01em;
   }
   .count {
-    font-family: var(--font-mono);
     font-variant-numeric: tabular-nums;
     font-size: 0.75rem;
     color: var(--fg-muted);

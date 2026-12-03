@@ -62,35 +62,46 @@ export default function NotificationsPage() {
         <>
           <ul className="space-y-2">
             {items.map((n) => (
-              <li key={n.id} className={`card p-3 ${n.read_at ? "" : "border-l-4 border-l-[var(--color-brand)]"}`}>
-                <div className="flex flex-wrap items-start justify-between gap-2">
-                  <div className="min-w-0">
-                    <p className={n.read_at ? "font-medium" : "font-semibold"}>{n.title}</p>
-                    {n.body ? <p className="muted text-sm">{n.body}</p> : null}
-                    <p className="muted mt-1 text-xs">{formatDateTime(n.created_at, tz)}</p>
-                  </div>
-                  <div className="flex gap-1">
+              <li key={n.id} className="card p-4">
+                <div className="flex items-start gap-3">
+                  {n.read_at ? null : <span aria-label="Não lida" className="dot mt-2 text-[var(--color-accent)]" />}
+                  <p className={`min-w-0 flex-1 ${n.read_at ? "font-medium" : "font-semibold"}`}>
                     {n.link ? (
-                      <Link href={n.link} className="btn btn-ghost" onClick={() => !n.read_at && read.mutate(n.id)}>
-                        Abrir
+                      <Link href={n.link} className="hover:underline" onClick={() => !n.read_at && read.mutate(n.id)}>
+                        {n.title}
                       </Link>
-                    ) : null}
-                    {!n.read_at ? (
-                      <button type="button" className="btn btn-ghost" onClick={() => read.mutate(n.id)}>
-                        Marcar lida
-                      </button>
-                    ) : null}
-                  </div>
+                    ) : (
+                      n.title
+                    )}
+                  </p>
+                  <span className="due muted shrink-0 pt-0.5">{formatDateTime(n.created_at, tz)}</span>
                 </div>
-                {n.deliveries.length ? (
-                  <div className="mt-2 flex flex-wrap gap-1">
+                <div className={n.read_at ? "" : "pl-5"}>
+                  {n.body ? <p className="muted mt-1 line-clamp-3 text-sm">{n.body}</p> : null}
+                  <div className="mt-2 flex flex-wrap items-center gap-x-3 gap-y-1">
                     {n.deliveries.map((d, i) => {
                       const ch = String(d.channel ?? "");
                       const st = String(d.status ?? "");
-                      return <StatusBadge key={i} status={st} label={`${CHANNEL[ch] ?? ch}: ${DELIVERY[st] ?? st}`} />;
+                      return (
+                        <span key={i} className="muted">
+                          <StatusBadge status={st} label={`${CHANNEL[ch] ?? ch} · ${(DELIVERY[st] ?? st).toLowerCase()}`} />
+                        </span>
+                      );
                     })}
+                    <span className="ml-auto flex gap-1">
+                      {n.link ? (
+                        <Link href={n.link} className="btn btn-ghost px-3 text-sm" onClick={() => !n.read_at && read.mutate(n.id)}>
+                          Abrir
+                        </Link>
+                      ) : null}
+                      {!n.read_at ? (
+                        <button type="button" className="btn btn-ghost px-3 text-sm" onClick={() => read.mutate(n.id)}>
+                          Marcar lida
+                        </button>
+                      ) : null}
+                    </span>
                   </div>
-                ) : null}
+                </div>
               </li>
             ))}
           </ul>

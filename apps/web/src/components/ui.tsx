@@ -7,10 +7,10 @@ import { ApiError, errorMessage } from "@/lib/api";
 
 export function PageHeader({ title, subtitle, actions }: { title: string; subtitle?: ReactNode; actions?: ReactNode }) {
   return (
-    <header className="mb-6 flex flex-wrap items-end justify-between gap-3">
-      <div className="min-w-0">
+    <header className="mb-6 flex flex-wrap items-end justify-between gap-x-6 gap-y-3">
+      <div className="min-w-0 flex-1 basis-72">
         <h1 className="text-[1.75rem] font-medium leading-tight tracking-[-0.01em]">{title}</h1>
-        {subtitle ? <p className="muted mt-1 text-sm">{subtitle}</p> : null}
+        {subtitle ? <p className="muted mt-1 max-w-prose text-sm">{subtitle}</p> : null}
       </div>
       {actions ? <div className="flex flex-wrap items-center gap-2">{actions}</div> : null}
     </header>
@@ -190,7 +190,7 @@ export function StatusBadge({ status, label }: { status: string; label?: string 
   const tone = STATUS_TONE[status] ?? "neutral";
   const dot = tone === "ok" ? "text-[var(--color-accent)]" : tone === "warn" ? "text-[var(--color-warn)]" : tone === "bad" ? "text-[var(--color-urgent)]" : "text-[var(--fg-muted)] opacity-60";
   return (
-    <span className="chip">
+    <span className="inline-flex items-center gap-1.5 text-xs">
       <span aria-hidden className={`dot ${dot}`} />
       {label ?? STATUS_LABEL[status] ?? status}
     </span>
@@ -199,7 +199,7 @@ export function StatusBadge({ status, label }: { status: string; label?: string 
 
 export function Tabs<T extends string>({ value, options, onChange, label }: { value: T; options: { value: T; label: string; count?: number }[]; onChange: (v: T) => void; label: string }) {
   return (
-    <div role="tablist" aria-label={label} className="mb-5 flex gap-1 overflow-x-auto border-b border-[var(--border)]">
+    <div role="tablist" aria-label={label} className="mb-5 flex gap-1 overflow-x-auto overflow-y-hidden shadow-[inset_0_-1px_0_var(--border)] [scrollbar-width:none]">
       {options.map((o) => (
         <button
           key={o.value}
@@ -207,7 +207,7 @@ export function Tabs<T extends string>({ value, options, onChange, label }: { va
           role="tab"
           aria-selected={value === o.value}
           onClick={() => onChange(o.value)}
-          className={`-mb-px flex min-h-11 items-center gap-2 whitespace-nowrap border-b-2 px-3 text-sm font-medium transition-colors ${value === o.value ? "border-[var(--color-accent)] text-[var(--fg)]" : "muted border-transparent hover:text-[var(--fg)]"}`}
+          className={`flex min-h-11 items-center gap-2 whitespace-nowrap border-b-2 px-3 text-sm font-medium transition-colors ${value === o.value ? "border-[var(--color-accent)] text-[var(--fg)]" : "muted border-transparent hover:text-[var(--fg)]"}`}
         >
           {o.label}
           {o.count ? <span className="count">{o.count}</span> : null}

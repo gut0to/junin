@@ -540,15 +540,20 @@ function CalendarInner() {
           ))}
         </div>
       ) : (
-        <div className="space-y-2">
+        <>
+        {!q.data.length && mode === "week" ? <p className="muted mb-3 text-sm">Nenhum compromisso nesta semana</p> : null}
+        <div className="card divide-y divide-[var(--border)] px-4">
           {days.map((d) => (
-            <section key={d} className={`card p-3 ${d === today ? "border-[var(--color-brand)]" : ""}`} aria-label={formatLongDay(d)}>
-              <h3 className="mb-1 text-sm font-semibold first-letter:uppercase">{formatLongDay(d)}</h3>
-              {byDay.get(d)?.length ? <div className="space-y-1">{byDay.get(d)?.map(chip)}</div> : <p className="muted text-xs">Livre</p>}
+            <section key={d} className="flex flex-wrap items-center gap-x-4 gap-y-1 py-3" aria-label={formatLongDay(d)}>
+              <h3 className={`flex min-w-0 flex-1 items-center gap-2 text-sm sm:w-64 sm:flex-none sm:whitespace-nowrap ${d === today ? "font-semibold" : "font-medium"}`}>
+                {d === today ? <span aria-label="Hoje" className="dot text-[var(--color-accent)]" /> : null}
+                <span className="first-letter:uppercase">{formatLongDay(d)}</span>
+              </h3>
+              {byDay.get(d)?.length ? <div className="min-w-0 basis-full space-y-1 sm:basis-0 sm:flex-1">{byDay.get(d)?.map(chip)}</div> : <p className="muted text-sm">Livre</p>}
             </section>
           ))}
-          {!q.data.length && mode === "week" ? <p className="muted text-sm">Nenhum compromisso nesta semana.</p> : null}
         </div>
+        </>
       )}
 
       <Reminders />
