@@ -29,9 +29,10 @@ class Engine(Protocol):
 class WhisperEngine:
     """faster-whisper on CPU; the model is loaded once, lazily."""
 
-    def __init__(self, model: str, compute_type: str) -> None:
+    def __init__(self, model: str, compute_type: str, download_root: str | None = None) -> None:
         self._model_name = model
         self._compute_type = compute_type
+        self._download_root = download_root
         self._model: object | None = None
         self._lock = threading.Lock()
 
@@ -40,7 +41,8 @@ class WhisperEngine:
             if self._model is None:
                 from faster_whisper import WhisperModel
 
-                self._model = WhisperModel(self._model_name, device="cpu", compute_type=self._compute_type)
+                # In compose the model is fetched once by `transcriber-model` and then loaded offline.
+                self._model = WhisperModel(self._model_name, device="cpu", compute_type=self._compute_type, download_root=self._download_root)
             return self._model
 
     def transcribe(self, path: str) -> str:
@@ -55,7 +57,11 @@ _engine: Engine | None = None
 def get_engine() -> Engine:
     global _engine
     if _engine is None:
-        _engine = WhisperEngine(os.environ.get("WHISPER_MODEL", "small"), os.environ.get("WHISPER_COMPUTE_TYPE", "int8"))
+        _engine = WhisperEngine(
+            os.environ.get("WHISPER_MODEL", "small"),
+            os.environ.get("WHISPER_COMPUTE_TYPE", "int8"),
+            os.environ.get("WHISPER_DOWNLOAD_ROOT") or None,
+        )
     return _engine
 
 
