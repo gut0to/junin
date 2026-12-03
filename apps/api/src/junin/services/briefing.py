@@ -59,9 +59,18 @@ def build(db: Session, ctx: Ctx, day: date | None = None) -> dict[str, Any]:
             names[cid] = c.display_name if c else "Contato"
         return names[cid]
 
+    # The alert each obligation came from, so the dashboard row opens it.
+    obl_ids = [o.id for o in [*promises, *waiting]]
+    alert_of: dict[uuid.UUID, uuid.UUID] = {}
+    if obl_ids:
+        for oid, aid in db.execute(select(Alert.obligation_id, Alert.id).where(Alert.workspace_id == ws, Alert.obligation_id.in_(obl_ids)).order_by(Alert.created_at)):
+            if oid is not None:
+                alert_of[oid] = aid
+
     def obl(o: Obligation) -> dict[str, Any]:
         return {
             "id": str(o.id),
+            "alert_id": str(alert_of[o.id]) if o.id in alert_of else None,
             "topic": o.topic,
             "kind": o.kind,
             "status": o.status,

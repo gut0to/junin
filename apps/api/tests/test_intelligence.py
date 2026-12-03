@@ -441,3 +441,14 @@ def test_model_hour_is_kept_only_for_a_named_part_of_the_day(owner: Api, ws: uui
     with session_scope() as db:
         o = db.scalars(select(Obligation)).one()
         assert o.due_at is not None and o.due_at.astimezone(tz("America/Sao_Paulo")).hour == 9
+
+
+def test_dashboard_rows_point_to_the_alert_they_came_from(owner: Api, ws: uuid.UUID, monkeypatch: pytest.MonkeyPatch) -> None:
+    set_env(monkeypatch, AI_MODE="provider")
+    c = candidate([], category="promise", actor="contact", speech_act="promise", title="Envio do contrato assinado", priority_hint="moderate")
+    llm.set_provider_override(FakeProvider(lambda p: {"candidates": [{**c, "evidence_ids": window_ids(p)}]}))
+    say(ws, "Te mando o contrato assinado amanhã.")
+    analyze_pending()
+    waiting = owner.ok("get", "/dashboard")["waiting_on_others"]
+    assert [w["topic"] for w in waiting] == ["Envio do contrato assinado"]
+    assert waiting[0]["alert_id"] == alerts(owner)[0]["id"]
