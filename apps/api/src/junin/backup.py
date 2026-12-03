@@ -1,4 +1,4 @@
-"""Encrypted backup and verified restore (R20 / docs/10).
+"""Encrypted backup and verified restore.
 
 Backup = tar.gz(db.dump [pg_dump -Fc], media/, manifest.json) encrypted with
 AES-256-GCM in authenticated chunks (truncation-safe) using BACKUP_ENCRYPTION_KEY,

@@ -30,7 +30,7 @@ export interface AdapterEvents {
   onQr(qr: string): void;
 }
 
-/** start/stop/logout plus events (onMessage/onStatus/onQr), as described in docs/04. Read-only: no send APIs. */
+/** start/stop/logout plus events (onMessage/onStatus/onQr). Read-only: no send APIs. */
 export interface WaAdapter {
   readonly version: string;
   start(events: AdapterEvents): Promise<void>;

@@ -12,6 +12,7 @@ Mobile-first PWA · FastAPI + PostgreSQL · works fully **without** AI, WhatsApp
 ![Next.js](https://img.shields.io/badge/Next.js-16-000000?logo=nextdotjs&logoColor=white)
 ![Docker](https://img.shields.io/badge/Docker_Compose-2496ED?logo=docker&logoColor=white)
 ![Status](https://img.shields.io/badge/status-v0.1.0--rc.3-orange)
+![License](https://img.shields.io/badge/license-PolyForm_Noncommercial-blueviolet)
 
 </div>
 
@@ -160,4 +161,13 @@ Integrations that need real accounts have not been validated yet: a real WhatsAp
 
 ## License
 
-No license has been chosen yet, so all rights are reserved by the author. Third-party licenses are listed in [THIRD_PARTY_LICENSES.md](THIRD_PARTY_LICENSES.md).
+Junin is **source-available, not open source**. It is released under the [PolyForm Noncommercial License 1.0.0](LICENSE.md).
+
+- ✅ **Allowed:** read the code, fork it, modify it, and run it for personal use, study, research, hobby projects, or noncommercial organizations. You can also share your fork under the same terms, keeping the `Required Notice` line.
+- ❌ **Needs permission:** commercial use, such as selling it, offering it as a paid service, or using it inside a for-profit product. Open an issue or reach out via [GitHub](https://github.com/gut0to) to talk about a commercial license.
+
+Third-party components keep their own licenses, listed in [THIRD_PARTY_LICENSES.md](THIRD_PARTY_LICENSES.md).
+
+## Contributing
+
+Issues and pull requests are welcome. Contributions are accepted under the same license terms. Please use only fictitious data in tests and fixtures, never real conversations.

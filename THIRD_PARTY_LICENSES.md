@@ -1,6 +1,6 @@
 # Licenças de terceiros
 
-Gerado a partir dos lockfiles e pacotes instalados (dependências de execução; ferramentas de desenvolvimento omitidas) em 2026-12-03. O projeto Junin em si ainda não tem licença definida pelo proprietário.
+Gerado a partir dos lockfiles e pacotes instalados (dependências de execução; ferramentas de desenvolvimento omitidas) em 2026-12-03. O Junin em si é distribuído sob a PolyForm Noncommercial 1.0.0 (veja LICENSE.md).
 
 Imagens base: python:3.12-slim-trixie (PSF/Debian), node:22.21.1-trixie-slim (MIT/Debian), postgres:17.6-alpine (PostgreSQL License), redis:7.4-alpine (licença da versão 7.4: RSALv2/SSPLv1 — uso interno permitido, revisar antes de redistribuir), caddy:2.10.2-alpine (Apache-2.0), Chromium do Debian (BSD e outras). Modelos Whisper (faster-whisper/Systran): MIT.
 

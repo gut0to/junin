@@ -1,7 +1,7 @@
 """Offline evaluation of the rules classifier against a labeled fictitious dataset.
 
 Reports accuracy, per-category precision/recall, a confusion matrix, precision
-for alert-worthy predictions and recall for critical obligations (docs/01 R-eval).
+for alert-worthy predictions and recall for critical obligations.
 """
 
 from __future__ import annotations

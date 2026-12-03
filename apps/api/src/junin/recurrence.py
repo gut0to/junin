@@ -2,8 +2,7 @@
 
 Occurrences are computed on local wall-clock time in the item's IANA
 timezone and converted to UTC, so "every Monday 09:00" stays 09:00 across DST
-changes. Monthly rules on day 29-31 skip months without that day (documented
-in docs/adr/ADR-003).
+changes. Monthly rules on day 29-31 skip months without that day.
 """
 
 from __future__ import annotations
