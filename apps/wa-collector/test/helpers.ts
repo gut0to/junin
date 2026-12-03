@@ -1,6 +1,6 @@
-import type { CollectorConfig, Envelope, Heartbeat, IngestResult } from "../src/api.js";
+import type { ChatEntry, CollectorConfig, Envelope, Heartbeat, IngestResult } from "../src/api.js";
 import { ApiError } from "../src/api.js";
-import type { AdapterEvents, RawMessage, WaAdapter } from "../src/adapters/types.js";
+import type { AdapterEvents, ChatSummary, RawMessage, WaAdapter } from "../src/adapters/types.js";
 import type { Logger } from "../src/log.js";
 
 export const ALLOWED = "5511900000001@c.us";
@@ -55,6 +55,8 @@ export class FakeAdapter implements WaAdapter {
   loggedOut = 0;
   failStart = false;
   lid: Record<string, string> = {};
+  chats: ChatSummary[] = [];
+  listCalls = 0;
 
   start(events: AdapterEvents): Promise<void> {
     this.started++;
@@ -73,6 +75,10 @@ export class FakeAdapter implements WaAdapter {
     const pn = this.lid[chatId];
     return Promise.resolve(pn ? [pn, chatId] : [chatId]);
   }
+  listChats(limit: number): Promise<ChatSummary[]> {
+    this.listCalls++;
+    return Promise.resolve(this.chats.slice(0, limit));
+  }
 }
 
 export class FakeApi {
@@ -84,6 +90,7 @@ export class FakeApi {
   qrs: Array<string | null> = [];
   audio: Array<{ externalId: string; mime: string; size: number }> = [];
   reject: Record<string, string> = {};
+  chatLists: ChatEntry[][] = [];
 
   getConfig(): Promise<CollectorConfig> {
     if (this.configError) return Promise.reject(this.configError);
@@ -110,6 +117,10 @@ export class FakeApi {
         return { external_id: e.external_id, status: dup ? ("duplicate" as const) : ("created" as const), code: null, message_id: dup ? null : "m" };
       }),
     );
+  }
+  postChats(_c: string, chats: ChatEntry[]): Promise<void> {
+    this.chatLists.push(chats);
+    return Promise.resolve();
   }
   uploadAudio(_c: string, externalId: string, _d: number | null, mime: string, data: Buffer): Promise<void> {
     this.audio.push({ externalId, mime, size: data.length });

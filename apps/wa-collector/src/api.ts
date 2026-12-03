@@ -15,6 +15,14 @@ export interface CollectorConfig {
   audio_enabled: boolean;
   max_media_bytes?: number;
   max_media_seconds?: number;
+  /** The owner has the chat picker open: send the recent chat list. */
+  list_chats?: boolean;
+}
+
+export interface ChatEntry {
+  ref: string;
+  name: string;
+  last_at: string | null;
 }
 
 export interface Heartbeat {
@@ -125,6 +133,10 @@ export class InternalApi {
 
   async postQr(connectionId: string, qr: string | null): Promise<void> {
     await this.send("POST", "/internal/collector/qr", { connection_id: connectionId, qr });
+  }
+
+  async postChats(connectionId: string, chats: ChatEntry[]): Promise<void> {
+    await this.send("POST", "/internal/collector/chats", { connection_id: connectionId, chats });
   }
 
   async ingest(envelopes: Envelope[]): Promise<IngestResult[]> {

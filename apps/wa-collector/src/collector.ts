@@ -4,7 +4,7 @@ import { Allowlist, buildEnvelope, decide } from "./filter.js";
 import type { Logger } from "./log.js";
 import type { Spool } from "./spool.js";
 
-export type CollectorApi = Pick<InternalApi, "getConfig" | "heartbeat" | "postQr" | "ingest" | "uploadAudio">;
+export type CollectorApi = Pick<InternalApi, "getConfig" | "heartbeat" | "postQr" | "ingest" | "uploadAudio" | "postChats">;
 
 export interface CollectorOptions {
   pollMs: number;
@@ -27,6 +27,8 @@ export interface CollectorDeps {
 const AUDIO_MIME = /^audio\/(ogg|opus|mpeg|mp4|aac|wav|x-wav|webm)\b/;
 const SEEN_MAX = 5000;
 const SPOOL_BATCH = 50;
+const CHAT_LIST_LIMIT = 100;
+const CHAT_LIST_EVERY_MS = 60_000;
 
 function errorCodeOf(e: unknown): string {
   return e instanceof ApiError ? e.code : "unexpected_error";
@@ -47,6 +49,7 @@ export class Collector {
   /** Set after auth failure, unlink on the phone or exhausted reconnects: waits for the owner (stop/start or relink). */
   private blocked = false;
   private reconnectPending = false;
+  private chatsSentAt = 0;
   private readonly seen = new Set<string>();
   private queue: Promise<void> = Promise.resolve();
   private running = false;
@@ -55,7 +58,8 @@ export class Collector {
 
   constructor(private readonly deps: CollectorDeps) {
     this.clock = deps.clock ?? Date.now;
-    this.setTimer = deps.setTimer ?? ((fn, ms) => void setTimeout(fn, ms).unref());
+    // Not unref'd: while idle (WhatsApp off) the poll timer is the only thing keeping the process alive.
+    this.setTimer = deps.setTimer ?? ((fn, ms) => void setTimeout(fn, ms));
   }
 
   private get connectionId(): string | null {
@@ -89,6 +93,7 @@ export class Collector {
       if (!this.allowlistValid() && this.adapter) this.markGap("allowlist_stale");
     }
     await this.reconcile();
+    await this.sendChatList();
     await this.flushSpool();
     await this.sendHeartbeat();
   }
@@ -141,6 +146,24 @@ export class Collector {
     if (this.adapter) await this.stopAdapter();
     this.status = "disabled";
     this.errorCode = null;
+  }
+
+  /** Only while the owner has the picker open, and at most once a minute. */
+  private async sendChatList(): Promise<void> {
+    const connId = this.connectionId;
+    if (!connId || !this.config?.list_chats || !this.adapter || this.status !== "ready") return;
+    if (this.chatsSentAt && this.clock() - this.chatsSentAt < CHAT_LIST_EVERY_MS) return;
+    this.chatsSentAt = this.clock();
+    try {
+      const chats = await this.adapter.listChats(CHAT_LIST_LIMIT);
+      await this.deps.api.postChats(
+        connId,
+        chats.map((c) => ({ ref: c.ref, name: c.name, last_at: c.lastAt ? new Date(c.lastAt * 1000).toISOString() : null })),
+      );
+      this.deps.log.log("info", "chat_list_sent", { count: chats.length });
+    } catch (e) {
+      this.deps.log.log("warn", "chat_list_failed", { code: errorCodeOf(e) });
+    }
   }
 
   // ------------------------------------------------------------------ adapter lifecycle

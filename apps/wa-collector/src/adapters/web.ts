@@ -11,7 +11,7 @@ import wweb from "whatsapp-web.js";
 import type { Client as ClientType, Message } from "whatsapp-web.js";
 
 import type { CollectorSettings } from "../config.js";
-import type { AdapterEvents, RawMessage, WaAdapter } from "./types.js";
+import type { AdapterEvents, ChatSummary, RawMessage, WaAdapter } from "./types.js";
 
 const { Client, LocalAuth } = wweb;
 const CLIENT_ID = "junin";
@@ -98,6 +98,23 @@ export class WebAdapter implements WaAdapter {
     }
     // Also covers logout while not running: the stored session must not survive.
     await rm(join(this.settings.sessionDir, `session-${CLIENT_ID}`), { recursive: true, force: true });
+  }
+
+  async listChats(limit: number): Promise<ChatSummary[]> {
+    const c = this.client;
+    if (!c) return [];
+    const chats = await c.getChats();
+    const direct = chats
+      .filter((ch) => !ch.isGroup && (ch.id._serialized.endsWith("@c.us") || ch.id._serialized.endsWith("@lid")))
+      .sort((a, b) => (b.timestamp ?? 0) - (a.timestamp ?? 0))
+      .slice(0, limit);
+    const out: ChatSummary[] = [];
+    for (const ch of direct) {
+      const refs = await this.resolveRefs(ch.id._serialized).catch(() => [ch.id._serialized]);
+      // Only the chat's name and recency are read; `lastMessage` is deliberately left alone.
+      out.push({ ref: refs[0] ?? ch.id._serialized, name: (ch.name || "").slice(0, 120), lastAt: ch.timestamp || null });
+    }
+    return out;
   }
 
   async resolveRefs(chatId: string): Promise<string[]> {

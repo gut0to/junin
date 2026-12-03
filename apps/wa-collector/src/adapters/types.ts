@@ -19,6 +19,15 @@ export interface RawMessage {
   downloadAudio(maxBytes: number): Promise<{ mimetype: string; data: Buffer } | null>;
 }
 
+/** A direct chat the owner may choose to monitor. Name and recency only: never message content. */
+export interface ChatSummary {
+  /** Phone form (`<digits>@c.us`) when resolvable, else the adapter id. */
+  ref: string;
+  name: string;
+  /** Seconds since epoch of the last activity, if known. */
+  lastAt: number | null;
+}
+
 export interface StatusInfo {
   errorCode?: string;
   loggedOut?: boolean;
@@ -39,4 +48,6 @@ export interface WaAdapter {
   logout(): Promise<void>;
   /** Identifiers under which this chat may appear in the owner's allowlist (phone form first). */
   resolveRefs(chatId: string): Promise<string[]>;
+  /** Recent direct chats (no groups, broadcasts or status), newest first, for the owner's picker. */
+  listChats(limit: number): Promise<ChatSummary[]>;
 }

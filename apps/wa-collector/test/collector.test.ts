@@ -77,6 +77,24 @@ describe("Collector", () => {
     expect(log.lines.join("\n")).not.toContain("QR-FICTICIO");
   });
 
+  it("sends the chat list only while the owner asks for it, at most once a minute", async () => {
+    const c = collector();
+    await c.tick();
+    adapter().chats = [{ ref: "5511900000009@c.us", name: "Cliente Fictício", lastAt: 1_764_720_000 }];
+    adapter().events!.onStatus("ready");
+    await c.tick();
+    expect(adapter().listCalls).toBe(0); // not requested
+    api.config = cfg({ list_chats: true });
+    await c.tick();
+    expect(api.chatLists).toEqual([[{ ref: "5511900000009@c.us", name: "Cliente Fictício", last_at: "2025-12-03T00:00:00.000Z" }]]);
+    await c.tick();
+    expect(api.chatLists).toHaveLength(1);
+    now += 61_000;
+    await c.tick();
+    expect(api.chatLists).toHaveLength(2);
+    expect(log.lines.join("\n")).not.toContain("Cliente Fictício");
+  });
+
   it("ingests only allowed direct messages, deduped, and never logs content", async () => {
     const c = collector();
     await c.tick();
