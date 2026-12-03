@@ -47,6 +47,8 @@ def obligation_points(actor: str, speech_act: str, category: str) -> int:
         return 20
     if actor == "owner" and category in ("collection", "request", "deadline"):
         return 10
+    if actor == "owner" and category == "meeting" and speech_act in ("proposal", "request"):
+        return 10  # someone proposed a meeting and is waiting for the owner's answer
     if actor == "contact" and category in ("promise", "follow_up"):
         return 5
     return 0

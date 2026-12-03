@@ -53,7 +53,7 @@ class Settings(BaseSettings):
     llm_model: str = ""
     llm_timeout_seconds: float = 30.0
     llm_allowed_hosts: str = "api.x.ai"
-    ai_daily_token_limit: int = 100_000
+    ai_daily_token_limit: int = 2_000_000
     ai_monthly_cost_limit_usd: float = 10.0
     ai_cost_per_1k_input_usd: float = 0.0
     ai_cost_per_1k_output_usd: float = 0.0

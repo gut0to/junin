@@ -97,6 +97,10 @@ def test_priority_bands_are_deterministic_and_bounded() -> None:
     a = priority.score("request", "owner", "request", now, None, None, SP)
     b = priority.score("request", "owner", "request", now, None, None, SP)
     assert a == b
+    # A meeting proposed to the owner within the week waits for their answer: moderate, not low
+    proposal = priority.score("meeting", "owner", "proposal", now, now + timedelta(days=4), None, SP)
+    assert 40 <= proposal < 70
+    assert priority.score("meeting", "contact", "information", now, now + timedelta(days=4), None, SP) < 40
 
 
 def test_topics_match_is_conservative() -> None:
