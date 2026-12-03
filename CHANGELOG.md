@@ -2,6 +2,27 @@
 
 Formato baseado em [Keep a Changelog](https://keepachangelog.com/pt-BR/1.1.0/). Versionamento [SemVer](https://semver.org/lang/pt-BR/).
 
+## [0.1.0-rc.3] — 2026-12-03
+### Adicionado
+- **Memória em notas ligadas, estilo Obsidian (ADR-009)**, inspirada no RecallVault:
+  - memórias com título, texto Markdown com `[[wikilinks]]`, tipo, tags, origem e status;
+  - relações com tipo (apoia, contradiz, depende de, relacionada a), backlinks, histórico de substituições e grafo;
+  - tela **Memória**: lista, "A revisar", grafo, detalhe com edição, relações e evidência;
+  - exportação de vault do Obsidian (zip, exige reautenticação).
+- **A IA anota memórias**:
+  - ferramentas `recall_memories`, `remember`, `link_memories` e `memory_graph` no assistente e no MCP do Grok Bot;
+  - o que a IA escreve é hipótese até você confirmar; ao confirmar uma substituta, a anterior é aposentada sem ser apagada;
+  - no chat por regras: "lembre que…" e "o que você sabe sobre…".
+- ADR-008: comparação de modelos locais (MiniLM, mpnet, e5-large) e como usar o mpnet.
+
+### Alterado
+- A aba Memória do contato usa o novo formato (título e texto) e leva ao detalhe da memória.
+- O aviso do assistente agora diz que só as anotações de memória são gravadas direto, como hipótese.
+
+### Corrigido
+- O ADR-008 citava o corte de similaridade 0,35. O código usa 0,30 mais uma margem relativa de 0,06.
+- Os nomes de esquema OpenAPI de evidência colidiam entre inbox e memória.
+
 ## [0.1.0-rc.2] — 2026-12-03
 ### Adicionado
 - **Busca por significado (R19, ADR-008)**, opcional:

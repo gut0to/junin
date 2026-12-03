@@ -26,6 +26,17 @@ O ambiente foi Windows 11 com Docker 29.9.2 / Compose v5.6.1, Node 22.14 local e
 | Segredos no histórico | `gitleaks git` com `.gitleaks.toml` | nenhum vazamento (o allowlist cobre só valores fictícios de teste) |
 | Licenças | `THIRD_PARTY_LICENSES.md` gerado dos pacotes instalados | sem GPL/AGPL; LGPL apenas como biblioteca (psycopg, libvips, node-webpmux) |
 
+## rc.3 — memória em notas (ADR-009)
+| Área | Comando | Resultado |
+|---|---|---|
+| API completa (host) | `uv run pytest` | **156 passados**, 1 pulado (backup com pg_dump, coberto na imagem) |
+| Testes de memória | `pytest tests/test_memory.py` | 8 passados: wikilinks/backlinks e deduplicação; IA anota hipótese e substitui só após confirmação (auditado, sem ChatAction); rejeitada nunca é recuperada; token MCP de leitura → 403; chat por regras anota/recupera e não confunde pergunta nem lembrete; relações, grafo e isolamento entre workspaces; vault do Obsidian (frontmatter, relações, aviso de hipótese, rejeitadas fora); exportação exige reauth |
+| Migração 0003 | `alembic upgrade` → `downgrade -1` → `upgrade` → `alembic check` | ok; sem diferença entre modelos e banco |
+| Web | `eslint .` · `tsc --noEmit` · `vitest run` · `next build` | limpo · limpo · **22 passados** (+2 do renderizador de memória: links e nada de HTML) · sucesso |
+| Web: E2E | `npx playwright test` (mobile + desktop, build de produção, API e Postgres reais) | **28/28 passados**, incluindo memória: "lembre que…" no assistente, nova memória com `[[link]]` resolvido e pendente, backlink, grafo e nenhum estouro horizontal no mobile |
+| LLM real escrevendo memórias | — | **não testado com chave real**; coberto por LLM roteirizado nos testes (ferramentas expostas, hipótese, substituição) |
+| Abrir o vault no Obsidian | — | **não verificado no app Obsidian**; estrutura do zip validada em teste |
+
 ## rc.2 — busca por significado (R19, ADR-008)
 | Área | Comando | Resultado |
 |---|---|---|

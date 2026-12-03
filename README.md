@@ -8,6 +8,7 @@ Assistente pessoal que transforma conversas autorizadas em pendências, alertas,
 > - O que foi e o que não foi testado está listado na VALIDATION, sem promessa de ausência de erros.
 
 - Fluxo do sistema: [docs/fluxo-junin.excalidraw](docs/fluxo-junin.excalidraw). Abra em https://excalidraw.com (menu › Abrir) ou na extensão Excalidraw do VS Code.
+- Apresentação (visão simples + visão técnica, com o ciclo da memória): [docs/apresentacao-junin.excalidraw](docs/apresentacao-junin.excalidraw).
 - Arquitetura e decisões: [docs/02-arquitetura.md](docs/02-arquitetura.md) e [docs/adr/](docs/adr/).
 - Operação e incidentes: [docs/RUNBOOK.md](docs/RUNBOOK.md). Piloto: [docs/PILOTO.md](docs/PILOTO.md).
 
@@ -60,6 +61,12 @@ O setup coloca `APP_ENV=production`, `APP_BASE_URL=https://…` e publica as por
 ## O que funciona sem nenhuma integração
 Tarefas (listas, checklist, recorrência), agenda interna, notas, projetos, contatos, busca, importação de CSV (migração do Mindlist) e de conversas exportadas do WhatsApp. Também a inbox de alertas por **regras** (sem IA), resumos e lembretes no app, além do assistente com confirmação antes de qualquer ação. O status de cada integração aparece em **Ajustes › Integrações**.
 
+## Memória (estilo Obsidian)
+Em **Memória**, o Junin guarda notas ligadas: título, texto com `[[links]]` para outras memórias, tipo (fato, decisão, preferência, lição, pessoa, compromisso), tags e relações com tipo (apoia, contradiz, depende de, relacionada a). Há backlinks, histórico de substituições e um grafo.
+- **Você escreve:** pelo botão "Nova memória" ou no assistente: `lembre que a Ana prefere reuniões de manhã`. Pergunte `o que você sabe sobre Ana?`.
+- **A IA escreve:** com LLM ligado, o assistente anota sozinho o que aprende. O Grok Bot anota pelo MCP com um token de escrita. Isso entra como **hipótese** em "A revisar" e só vale depois que você confirmar.
+- **Obsidian:** "Exportar para Obsidian" gera um zip com um vault (`Junin/Memórias/*.md` com frontmatter e `[[links]]`). Descompacte e abra a pasta no Obsidian. Veja o [ADR-009](docs/adr/ADR-009-memoria-em-notas.md).
+
 ## Integrações opcionais
 Todas ficam desligadas até você ligar. Depois de editar o `.env`, rode `make up` (ou `docker compose up -d --wait`).
 
@@ -69,9 +76,9 @@ Todas ficam desligadas até você ligar. Depois de editar o `.env`, rode `make u
 | **Importar conversas do WhatsApp** | `WA_MODE=import`. No celular, exporte a conversa ("sem mídia") e envie em **Ajustes › Importar**. Só contatos autorizados são analisados. |
 | **Coletor WhatsApp Web** (experimental) | Leia o [ADR-002](docs/adr/ADR-002-integracao-whatsapp-e-riscos.md): não é oficial, pode violar os termos e a conta pode ser restringida. Use conta de teste. Configure `WA_MODE=web` e `COMPOSE_PROFILES=whatsapp`, rode `make up` e depois, em **Ajustes › Integrações**, confirme os riscos e leia o QR no celular. Autorize contato por contato. |
 | **Áudio** | Adicione `audio` em `COMPOSE_PROFILES`, `TRANSCRIBER_URL=http://transcriber:8010` e `WA_AUDIO_ENABLED=true`, e dê opt-in por contato. O modelo (`WHISPER_MODEL`, padrão `small`) é baixado uma vez. |
-| **Busca por significado** | **Local (recomendado, grátis, nada sai do servidor):** adicione `semantic` em `COMPOSE_PROFILES`, `EMBEDDINGS_MODE=local`, `EMBEDDINGS_URL=http://embedder:8020/v1` e `EMBEDDINGS_MODEL=sentence-transformers/paraphrase-multilingual-MiniLM-L12-v2`. **Gemini (externo):** `EMBEDDINGS_MODE=provider`, `EMBEDDINGS_URL=https://generativelanguage.googleapis.com/v1beta/openai`, `EMBEDDINGS_MODEL=gemini-embedding-001`, `EMBEDDINGS_DIMENSIONS=768` e `EMBEDDINGS_API_KEY`. Atenção: no plano gratuito do Gemini o conteúdo enviado pode ser usado pelo Google (confira os termos). Veja ADR-008. |
+| **Busca por significado** | **Local (recomendado, grátis, nada sai do servidor):** adicione `semantic` em `COMPOSE_PROFILES`, `EMBEDDINGS_MODE=local`, `EMBEDDINGS_URL=http://embedder:8020/v1` e `EMBEDDINGS_MODEL=sentence-transformers/paraphrase-multilingual-MiniLM-L12-v2` (para o modelo maior, ponha `…mpnet-base-v2` nas duas variáveis `EMBEDDINGS_LOCAL_MODEL` e `EMBEDDINGS_MODEL`; ganho pequeno, 4× mais lento, veja ADR-008). **Gemini (externo):** `EMBEDDINGS_MODE=provider`, `EMBEDDINGS_URL=https://generativelanguage.googleapis.com/v1beta/openai`, `EMBEDDINGS_MODEL=gemini-embedding-001`, `EMBEDDINGS_DIMENSIONS=768` e `EMBEDDINGS_API_KEY`. Atenção: no plano gratuito do Gemini o conteúdo enviado pode ser usado pelo Google (confira os termos). Veja ADR-008. |
 | **Notificações push** | Exige HTTPS. Gere as chaves com `docker compose run --rm api junin gen-vapid`, preencha `VAPID_*`, `VAPID_SUBJECT=mailto:…` e `WEB_PUSH_ENABLED=true`, e ative em **Ajustes › Notificações**. |
-| **Grok Bot (MCP)** | `MCP_ENABLED=true`. Em **Ajustes › Integrações**, gere um token (leitura ou escrita) e cadastre no Grok Bot a URL `https://SEU-DOMINIO/mcp` com `Authorization: Bearer <token>`. Webhook de rotina: `GROK_WEBHOOK_*` (envia só IDs). |
+| **Grok Bot (MCP)** | `MCP_ENABLED=true`. Em **Ajustes › Integrações**, gere um token (leitura ou escrita) e cadastre no Grok Bot a URL `https://SEU-DOMINIO/mcp` com `Authorization: Bearer <token>`. Ferramentas de memória: `recall_memories` e `memory_graph` (leitura), `remember` e `link_memories` (exigem token de escrita; criam hipóteses). Webhook de rotina: `GROK_WEBHOOK_*` (envia só IDs). |
 
 ## Usar no iPhone e no computador
 **iPhone/iPad (iOS 16.4+)**
