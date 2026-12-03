@@ -132,14 +132,14 @@ export function AppShell({ children }: { children: ReactNode }) {
         Pular para o conteúdo
       </a>
       <div className="md:flex">
-        <aside className="sticky top-0 hidden h-screen w-60 shrink-0 flex-col border-r border-[var(--border)] bg-[var(--card)] p-3 md:flex" aria-label="Navegação principal">
+        <aside className="sticky top-0 hidden h-screen w-60 shrink-0 flex-col border-r border-[var(--border)] bg-[var(--card)] p-3 md:flex" aria-label="Menu lateral">
           <Link href="/" className="mb-4 flex items-center gap-2 px-2 py-1 text-xl font-bold text-[var(--color-brand)] dark:text-[var(--color-accent)]">
             <img src="/icons/icon.svg" alt="" width={28} height={28} /> Junin
           </Link>
           <button type="button" className="btn btn-primary mb-3" onClick={() => setCapture(true)}>
             <Plus aria-hidden className="h-4 w-4" /> Captura rápida
           </button>
-          <nav className="flex flex-1 flex-col gap-0.5 overflow-y-auto">
+          <nav aria-label="Navegação principal" className="flex flex-1 flex-col gap-0.5 overflow-y-auto">
             {NAV.map(({ href, label, icon: Icon }) => (
               <Link
                 key={href}

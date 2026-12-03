@@ -30,6 +30,7 @@ logs/
 # Node / Next
 node_modules/
 .next/
+.next-e2e/
 out/
 *.tsbuildinfo
 next-env.d.ts

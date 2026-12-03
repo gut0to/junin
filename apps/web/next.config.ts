@@ -1,7 +1,7 @@
 import type { NextConfig } from "next";
 
 const isProd = process.env.NODE_ENV === "production";
-// Only for `next dev` / local e2e without Caddy: proxy the API through the web origin.
+// Only for local dev / local e2e without Caddy: proxy the API through the web origin.
 const devApi = process.env.JUNIN_DEV_API_ORIGIN;
 
 const csp = [
@@ -29,6 +29,8 @@ const securityHeaders = [
 
 const config: NextConfig = {
   output: "standalone",
+  // Local e2e builds into a separate directory so they never mix with the deploy build.
+  distDir: process.env.NEXT_DIST_DIR || ".next",
   poweredByHeader: false,
   reactStrictMode: true,
   async headers() {

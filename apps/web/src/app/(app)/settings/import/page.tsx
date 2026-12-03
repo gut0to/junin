@@ -260,7 +260,7 @@ export default function ImportPage() {
         )}
         {!whatsapp ? (
           <p className="muted mb-3 text-xs">
-            Formato sugerido: colunas <code>type,title,list,body,due_date,due_at,priority,status,recurrence,remind_at,tags</code>. Não há exportação oficial confirmada do Mindlist; use o que o app permitir
+            Formato sugerido: colunas <code className="break-all">type,title,list,body,due_date,due_at,priority,status,recurrence,remind_at,tags</code>. Não há exportação oficial confirmada do Mindlist; use o que o app permitir
             exportar ou monte o CSV.
           </p>
         ) : null}
