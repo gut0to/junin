@@ -89,8 +89,10 @@ def assign_window(db: Session, message_id: uuid.UUID) -> uuid.UUID | None:
 
 def enqueue_due_windows(db: Session) -> int:
     now = utcnow()
-    windows = db.scalars(select(AnalysisWindow).where(AnalysisWindow.state == "open", AnalysisWindow.due_at <= now).with_for_update(skip_locked=True).limit(200)).all()
+    windows = db.scalars(select(AnalysisWindow).where(AnalysisWindow.state.in_(("open", "deferred")), AnalysisWindow.due_at <= now).with_for_update(skip_locked=True).limit(200)).all()
     for w in windows:
+        # A deferred window was queued before; a fresh key lets its retry through the outbox dedupe.
+        key = f"analyze:{w.id}" if w.state == "open" else f"analyze:{w.id}:{now:%Y%m%d%H%M%S}"
         w.state = "queued"
         db.execute(
             insert(Outbox)
@@ -99,7 +101,7 @@ def enqueue_due_windows(db: Session) -> int:
                 workspace_id=w.workspace_id,
                 type="analyze_window",
                 entity_id=w.id,
-                idempotency_key=f"analyze:{w.id}",
+                idempotency_key=key,
                 state="pending",
                 next_retry_at=now,
                 payload={},
@@ -352,7 +354,11 @@ def analyze_window(db: Session, window_id: uuid.UUID) -> str:
     if provider is not None:
         ok, reason = llm.budget_status(db, w.workspace_id)
         if not ok:
-            a.error_code = reason
+            # Out of AI quota: keep the window and analyze it properly once the quota is back, rather
+            # than settle for the keyword engine. Retried every 30 minutes.
+            a.state, a.error_code = "pending", reason
+            w.state, w.due_at = "deferred", utcnow() + timedelta(minutes=30)
+            return "deferred"
         else:
             try:
                 res = provider.classify(_llm_payload(contact, prefs, window_msgs, previous, obligations))

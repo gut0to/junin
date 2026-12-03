@@ -13,7 +13,7 @@ from sqlalchemy import func, select
 
 from junin.db import new_session, session_scope
 from junin.intelligence import llm, pipeline
-from junin.models import Alert, Analysis, ChatAction, MemoryFact, Notification, Obligation, Task, UsageDaily
+from junin.models import Alert, Analysis, AnalysisWindow, ChatAction, MemoryFact, Notification, Obligation, Task, UsageDaily
 from junin.services.ingest import ingest_envelope
 from junin.timeutil import utcnow
 from tests.conftest import Api, allowed_contact, analyze_pending, set_env
@@ -292,7 +292,7 @@ def test_provider_failure_falls_back_to_rules(owner: Api, ws: uuid.UUID, monkeyp
         assert an.engine == "rules" and an.error_code
 
 
-def test_budget_exhausted_uses_rules_without_calling_provider(owner: Api, ws: uuid.UUID, monkeypatch: pytest.MonkeyPatch) -> None:
+def test_budget_exhausted_defers_the_window_without_calling_provider(owner: Api, ws: uuid.UUID, monkeypatch: pytest.MonkeyPatch) -> None:
     set_env(monkeypatch, AI_MODE="provider")
     fake = FakeProvider(lambda p: {"candidates": [candidate(window_ids(p))]})
     llm.set_provider_override(fake)
@@ -303,7 +303,10 @@ def test_budget_exhausted_uses_rules_without_calling_provider(owner: Api, ws: uu
     say(ws, "Cadê o pagamento da parcela A?")
     analyze_pending()
     assert fake.calls == 0
-    assert alerts(owner)[0]["engine"] == "rules"
+    assert alerts(owner) == []  # no keyword-engine alert: the window waits for the quota
+    with session_scope() as db:
+        w = db.scalar(select(AnalysisWindow).where(AnalysisWindow.workspace_id == ws))
+        assert w is not None and w.state == "deferred"
 
 
 def test_openai_compatible_provider_against_local_transport(monkeypatch: pytest.MonkeyPatch) -> None:
