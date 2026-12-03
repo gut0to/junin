@@ -30,7 +30,7 @@ ENV PATH=/app/.venv/bin:$PATH PYTHONUNBUFFERED=1 PYTHONDONTWRITEBYTECODE=1
 USER junin
 EXPOSE 8000
 ENTRYPOINT ["tini", "--"]
-# One worker: the WhatsApp QR handoff lives in API memory (ADR-004).
+# One worker: the WhatsApp QR handoff lives in API memory (ADR-002, ADR-007).
 CMD ["junin", "serve", "--host", "0.0.0.0", "--port", "8000"]
 
 # Test image (not deployed): the runtime image plus dev dependencies and tests, so the backup/restore
