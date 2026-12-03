@@ -222,7 +222,8 @@ class OpenAICompatibleProvider:
         calls = []
         for tc in msg.get("tool_calls") or []:
             try:
-                calls.append({"id": tc["id"], "name": tc["function"]["name"], "arguments": json.loads(tc["function"]["arguments"] or "{}")})
+                # "raw" goes back to the provider unchanged: Gemini attaches a thought_signature it requires on the next turn.
+                calls.append({"id": tc["id"], "name": tc["function"]["name"], "arguments": json.loads(tc["function"]["arguments"] or "{}"), "raw": tc})
             except (KeyError, json.JSONDecodeError):
                 continue
         usage = raw.get("usage") or {}

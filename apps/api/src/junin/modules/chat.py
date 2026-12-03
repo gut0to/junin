@@ -308,7 +308,7 @@ def _provider_reply(db: Session, ctx: Ctx, session: ChatSession, provider: llm.L
             {
                 "role": "assistant",
                 "content": res.content,
-                "tool_calls": [{"id": c["id"], "type": "function", "function": {"name": c["name"], "arguments": json.dumps(c["arguments"])}} for c in res.tool_calls],
+                "tool_calls": [c.get("raw") or {"id": c["id"], "type": "function", "function": {"name": c["name"], "arguments": json.dumps(c["arguments"])}} for c in res.tool_calls],
             }
         )
         for call in res.tool_calls:

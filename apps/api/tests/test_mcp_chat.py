@@ -161,3 +161,32 @@ def test_chat_isolated_between_workspaces(owner: Api, other: Api) -> None:
     r = owner.ok("post", "/chat/messages", json={"content": "tarefa: segredo"})
     assert other.get(f"/chat/sessions/{r['session_id']}").status_code == 404
     assert other.post(f"/chat/actions/{r['actions'][0]['id']}/confirm").status_code == 404
+
+
+def test_chat_sends_provider_tool_calls_back_unchanged(owner: Api, monkeypatch: pytest.MonkeyPatch) -> None:
+    """Gemini refuses the next turn (HTTP 400) unless each tool call comes back with its thought_signature."""
+    import httpx
+
+    from junin.intelligence import llm
+    from tests.conftest import set_env
+
+    set_env(monkeypatch, AI_MODE="provider", LLM_API_KEY="test-key-not-real", LLM_BASE_URL="https://gemini-like.example/v1", LLM_MODEL="m")
+    llm.breaker.reset()
+    signed_call = {"id": "c1", "type": "function", "extra_content": {"google": {"thought_signature": "sig-123"}}, "function": {"name": "get_pending_tasks", "arguments": "{}"}}
+    seen: list[dict[str, Any]] = []
+
+    def handler(request: httpx.Request) -> httpx.Response:
+        body = json.loads(request.content)
+        seen.append(body)
+        if len(seen) == 1:
+            return httpx.Response(200, json={"choices": [{"message": {"role": "assistant", "tool_calls": [signed_call]}}]})
+        echoed = next(m for m in body["messages"] if m.get("tool_calls"))["tool_calls"]
+        if echoed != [signed_call]:
+            return httpx.Response(400, json=[{"error": {"message": "Function call is missing a thought_signature"}}])
+        return httpx.Response(200, json={"choices": [{"message": {"role": "assistant", "content": "Nenhuma tarefa pendente."}}]})
+
+    transport = httpx.MockTransport(handler)
+    monkeypatch.setattr(llm, "get_provider", lambda: llm.OpenAICompatibleProvider(transport=transport))
+    r = owner.ok("post", "/chat/messages", json={"content": "O que tenho pendente?"})
+    assert r["engine"] == "provider" and len(seen) == 2
+    assert "Nenhuma tarefa pendente." in r["messages"][-1]["content"]
