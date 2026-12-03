@@ -325,7 +325,7 @@ function WhatsAppCard({ wa }: { wa: WhatsAppStatus }) {
           <ul className="muted mb-3 space-y-0.5 text-xs">
             {wa.heartbeat_at ? <li>Último sinal do coletor: {relativeFromNow(wa.heartbeat_at)}</li> : null}
             {wa.last_event_at ? <li>Última mensagem recebida: {formatDateTime(wa.last_event_at, tz)}</li> : null}
-            {wa.gap_started_at ? (
+            {wa.gap_started_at && (!wa.gap_ended_at || !wa.heartbeat_at || Date.parse(wa.heartbeat_at) - Date.parse(wa.gap_ended_at) < 86_400_000) ? (
               <li className="text-[var(--color-warn)]">
                 Possível lacuna de coleta desde {formatDateTime(wa.gap_started_at, tz)}
                 {wa.gap_ended_at ? ` até ${formatDateTime(wa.gap_ended_at, tz)}` : ""}

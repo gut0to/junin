@@ -527,6 +527,10 @@ def collector_heartbeat(raw: bytes = Depends(verify_service), db: Session = Depe
     if body.gap_started_at:
         conn.gap_started_at = body.gap_started_at
         conn.gap_ended_at = body.gap_ended_at
+    elif body.status == "ready" and conn.gap_started_at and conn.gap_ended_at is None:
+        # The collector keeps its open gap in memory only; after a restart it is back and
+        # reports none, so the gap it can no longer close ends now.
+        conn.gap_ended_at = utcnow()
     if body.logged_out and conn.desired_state == "logout":
         conn.desired_state = "stopped"
         conn.status = "disabled"

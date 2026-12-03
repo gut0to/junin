@@ -295,6 +295,19 @@ def test_collector_ingest_batch_filters_and_dedupes(owner: Api, collector: dict[
         assert db.scalar(select(func.count()).select_from(Message)) == 1
 
 
+def test_ready_heartbeat_closes_a_gap_the_collector_forgot(owner: Api, collector: dict[str, Any]) -> None:
+    cid = collector["connection_id"]
+    signed(owner.client, "POST", "/internal/collector/heartbeat", {"connection_id": cid, "status": "degraded", "gap_started_at": "2026-01-05T12:00:00Z"})
+    wa = owner.ok("get", "/integrations")["whatsapp"]
+    assert wa["gap_started_at"] and wa["gap_ended_at"] is None
+    # A degraded heartbeat without gap data leaves it open
+    signed(owner.client, "POST", "/internal/collector/heartbeat", {"connection_id": cid, "status": "degraded"})
+    assert owner.ok("get", "/integrations")["whatsapp"]["gap_ended_at"] is None
+    # Restarted collector is ready and reports no gap: the open one ends
+    signed(owner.client, "POST", "/internal/collector/heartbeat", {"connection_id": cid, "status": "ready"})
+    assert owner.ok("get", "/integrations")["whatsapp"]["gap_ended_at"] is not None
+
+
 def test_heartbeat_updates_status_and_logout_flow(owner: Api, collector: dict[str, Any]) -> None:
     cid = collector["connection_id"]
     r = signed(owner.client, "POST", "/internal/collector/heartbeat", {"connection_id": cid, "status": "ready", "adapter_version": "test"})
