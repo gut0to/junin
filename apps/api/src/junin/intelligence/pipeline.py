@@ -36,8 +36,10 @@ from junin.models import (
     Outbox,
 )
 from junin.security.crypto import decrypt, encrypt
+from junin.services import auto_actions
 from junin.services.notifications import notify
 from junin.services.preferences import BAND_ORDER, PreferencesData, band_for, get_prefs
+from junin.services.runtime import effective
 from junin.timeutil import utcnow
 
 log = logging.getLogger("junin.pipeline")
@@ -297,7 +299,7 @@ def analyze_window(db: Session, window_id: uuid.UUID) -> str:
         return "contact_not_allowed"
     meaningful = [m for m in window_msgs if m.kind != "reaction" and (body_of(m) or "").strip()]
     in_hash = _input_hash(window_msgs, previous, obligations)
-    s = get_settings()
+    s = effective()
     provider = llm.get_provider() if s.ai_mode == "provider" else None
     prompt_version = llm.PROMPT_VERSION if provider else rules.RULES_VERSION
     existing = db.scalar(select(Analysis).where(Analysis.window_id == w.id, Analysis.input_hash == in_hash, Analysis.prompt_version == prompt_version))
@@ -335,7 +337,9 @@ def analyze_window(db: Session, window_id: uuid.UUID) -> str:
         candidates, result = _rules_candidates(contact, prefs.timezone, window_msgs, allowed)
         a.engine, a.model_id, a.result = "rules", rules.RULES_VERSION, result
     for c in candidates:
-        reconcile(db, contact, prefs, c, a.engine)
+        o = reconcile(db, contact, prefs, c, a.engine)
+        if o is not None:
+            auto_actions.apply(db, contact, o, prefs.timezone)
     _infer_memory(db, contact, window_msgs)
     a.state = "success"
     w.state = "done"
