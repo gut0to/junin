@@ -25,6 +25,13 @@ VAGUE = re.compile(r"\b(logo|em breve|semana que vem|proxima semana|mais tarde|d
 TIME_RE = re.compile(r"\b(?:as\s+|a\s+partir\s+das\s+)?([01]?\d|2[0-3])(?:\s*(?:h|:)\s*([0-5]\d)?|\s*horas)\b")
 DMY_RE = re.compile(r"\b([0-3]?\d)/([01]?\d)(?:/(\d{2,4}))?\b")
 DIA_RE = re.compile(r"\bdia\s+([0-3]?\d)\b")
+NUM_WORDS = {
+    "um": 1, "uma": 1, "dois": 2, "duas": 2, "tres": 3, "quatro": 4, "cinco": 5, "seis": 6, "sete": 7, "oito": 8,
+    "nove": 9, "dez": 10, "onze": 11, "doze": 12, "quinze": 15, "vinte": 20, "trinta": 30, "quarenta": 40, "meia": 0,
+}  # fmt: skip
+# "daqui 3 horas", "daqui a 20 minutos", "em 2 dias", "dentro de uma hora", "daqui meia hora", "em 1h"
+REL_RE = re.compile(r"\b(?:daqui(?:\s+a)?|dentro\s+de|em|apos)\s+(\d{1,3}|" + "|".join(NUM_WORDS) + r")\s*(minutos?|mins?|horas?|h|dias?|semanas?)\b")
+LIMITS = {"min": 24 * 60, "h": 240, "d": 365, "w": 52}
 
 
 @dataclass
@@ -40,6 +47,20 @@ def _next_weekday(ref: date, wd: int) -> date:
     return ref + timedelta(days=delta or 7)
 
 
+def _relative(m: re.Match[str]) -> tuple[str, int] | None:
+    """Unit ('min'|'h'|'d'|'w') and amount of a REL_RE match; "meia hora" is 30 minutes."""
+    raw, unit_word = m.group(1), m.group(2)
+    n = int(raw) if raw.isdigit() else NUM_WORDS[raw]
+    unit = "min" if unit_word.startswith("min") else "h" if unit_word.startswith("h") else "d" if unit_word.startswith("d") else "w"
+    if raw == "meia":
+        if unit != "h":
+            return None
+        unit, n = "min", 30
+    if not 0 < n <= LIMITS[unit]:
+        return None
+    return unit, n
+
+
 def extract(norm: str, ref_utc: datetime, zone: str) -> Deadline:
     z = tz(zone)
     ref_local = ref_utc.astimezone(z)
@@ -47,7 +68,18 @@ def extract(norm: str, ref_utc: datetime, zone: str) -> Deadline:
     found_date: date | None = None
     text_parts: list[str] = []
 
-    if m := re.search(r"\bdepois de amanha\b", norm):
+    if (m := REL_RE.search(norm)) and (rel := _relative(m)):
+        unit, n = rel
+        if unit in ("min", "h"):
+            delta = timedelta(minutes=n) if unit == "min" else timedelta(hours=n)
+            return Deadline(text=m.group(0), on_date=None, at=(ref_utc + delta).replace(second=0, microsecond=0))
+        found_date = ref + timedelta(days=n if unit == "d" else 7 * n)
+        text_parts.append(m.group(0))
+        norm = norm.replace(m.group(0), " ")
+
+    if found_date is not None:
+        pass
+    elif m := re.search(r"\bdepois de amanha\b", norm):
         found_date = ref + timedelta(days=2)
         text_parts.append(m.group(0))
     elif m := re.search(r"\bamanha\b", norm):
