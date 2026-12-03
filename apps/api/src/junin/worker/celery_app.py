@@ -21,7 +21,7 @@ app.conf.update(
     broker_connection_retry_on_startup=True,
     timezone="UTC",
     beat_schedule={
-        "scheduler-tick": {"task": "junin.tick", "schedule": 30.0},
+        "scheduler-tick": {"task": "junin.tick", "schedule": 5.0},
         # Off the scheduler tick on purpose: embedding calls must never delay reminders.
         "semantic-index": {"task": "junin.semantic_index", "schedule": 120.0},
     },

@@ -22,6 +22,7 @@ export default function NotificationsPage() {
   const q = useInfiniteQuery({
     queryKey: ["notifications", unreadOnly],
     queryFn: ({ pageParam }) => api.get<NotificationPage>("/notifications", { unread_only: unreadOnly === "unread", cursor: pageParam, limit: 30 }),
+    refetchInterval: 15_000,
     initialPageParam: undefined as string | undefined,
     getNextPageParam: (last) => last.next_cursor ?? undefined,
   });

@@ -94,7 +94,7 @@ export default function TodayPage() {
   const q = useQuery({
     queryKey: ["dashboard"],
     queryFn: () => api.get<Dashboard>("/dashboard"),
-    refetchInterval: 60_000,
+    refetchInterval: 15_000,
   });
 
   if (q.isPending) return <Loading />;

@@ -320,6 +320,7 @@ function InboxInner() {
   const q = useInfiniteQuery({
     queryKey: ["alerts", "list", view, band],
     queryFn: ({ pageParam }) => api.get<AlertPage>("/alerts", { state: view, band: band || undefined, cursor: pageParam, limit: 30 }),
+    refetchInterval: 15_000,
     initialPageParam: undefined as string | undefined,
     getNextPageParam: (last) => last.next_cursor ?? undefined,
     enabled: view !== "obligations",

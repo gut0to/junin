@@ -106,7 +106,7 @@ export function AppShell({ children }: { children: ReactNode }) {
     queryKey: ["dashboard"],
     queryFn: () => api.get<Dashboard>("/dashboard"),
     enabled: Boolean(me.data?.onboarded),
-    refetchInterval: 60_000,
+    refetchInterval: 15_000,
   });
 
   if (me.isPending || unauthorized || (me.data && !me.data.onboarded)) {

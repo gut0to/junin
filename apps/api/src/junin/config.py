@@ -100,8 +100,8 @@ class Settings(BaseSettings):
     retention_audio_hours: int = 24
     retention_audit_days: int = 180
 
-    analysis_debounce_seconds: int = 45
-    analysis_max_wait_seconds: int = 120
+    analysis_debounce_seconds: int = 15
+    analysis_max_wait_seconds: int = 60
     outbox_lease_seconds: int = 120
     scheduler_grace_hours: int = 12
 
