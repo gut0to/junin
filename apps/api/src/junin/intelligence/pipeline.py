@@ -328,9 +328,9 @@ def analyze_window(db: Session, window_id: uuid.UUID) -> str:
     meaningful = [m for m in window_msgs if m.kind != "reaction" and (body_of(m) or "").strip()]
     in_hash = _input_hash(window_msgs, previous, obligations)
     s = effective()
-    # Casual chatter (links, "kkk", greetings) never reaches the model: it spends the free-tier quota
-    # and the rules below already find nothing in it.
-    worth_llm = any(rules.has_signal(normalize(body_of(m) or "")) for m in meaningful)
+    # Only pure noise skips the model (links, emoji, "kkk", a bare "bom dia"). Anything with words goes to
+    # it, and so does everything while the contact has open obligations, where even "sim" can matter.
+    worth_llm = bool(obligations) or not all(rules.is_noise(normalize(body_of(m) or "")) for m in meaningful)
     provider = llm.get_provider() if s.ai_mode == "provider" and worth_llm else None
     prompt_version = llm.PROMPT_VERSION if provider else rules.RULES_VERSION
     existing = db.scalar(select(Analysis).where(Analysis.window_id == w.id, Analysis.input_hash == in_hash, Analysis.prompt_version == prompt_version))
