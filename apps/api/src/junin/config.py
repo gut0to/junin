@@ -106,6 +106,12 @@ class Settings(BaseSettings):
     def _strip_slash(cls, v: str) -> str:
         return v.rstrip("/")
 
+    @field_validator("embeddings_dimensions", "cookie_secure", mode="before")
+    @classmethod
+    def _blank_is_unset(cls, v: object) -> object:
+        # `.env.example` ships optional keys as `KEY=`; an empty value means "not set", not a parse error.
+        return None if isinstance(v, str) and not v.strip() else v
+
     @property
     def is_production(self) -> bool:
         return self.app_env == "production"

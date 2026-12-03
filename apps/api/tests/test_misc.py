@@ -212,3 +212,23 @@ def test_health_endpoints(owner: Api) -> None:
     assert ready["status"] == "ok" and ready["checks"]["database"] == "ok" and ready["checks"]["migration"] == head
     r = owner.client.get("/api/v1/tasks")
     assert r.headers["x-content-type-options"] == "nosniff" and r.headers["x-request-id"]
+
+
+def test_env_example_parses_as_shipped(monkeypatch: pytest.MonkeyPatch) -> None:
+    """Every `KEY=value` in .env.example (blank optional keys included) must load without a parse error."""
+    from pathlib import Path
+
+    from junin.config import get_settings
+
+    example = Path(__file__).resolve().parents[3] / ".env.example"
+    values = {}
+    for line in example.read_text(encoding="utf-8").splitlines():
+        if line.strip() and not line.lstrip().startswith("#") and "=" in line:
+            key, _, value = line.partition("=")
+            values[key.strip()] = value.strip()
+    assert "EMBEDDINGS_DIMENSIONS" in values and values["EMBEDDINGS_DIMENSIONS"] == ""
+    set_env(monkeypatch, **values)
+    s = get_settings()
+    assert s.embeddings_dimensions is None and s.embeddings_mode == "disabled"
+    set_env(monkeypatch, EMBEDDINGS_DIMENSIONS="768", COOKIE_SECURE="")
+    assert get_settings().embeddings_dimensions == 768 and get_settings().cookie_secure is None
