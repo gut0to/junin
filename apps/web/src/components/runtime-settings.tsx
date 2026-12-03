@@ -57,6 +57,8 @@ export function AiSetupCard() {
   return <AiSetupForm key={q.data.version} initial={q.data} />;
 }
 
+type AiTestResult = { ok: boolean; message: string; detail?: string | null; suggestions?: string[] };
+
 function AiSetupForm({ initial }: { initial: RuntimeSettings }) {
   const toast = useToast();
   const withReauth = useReauth();
@@ -65,7 +67,7 @@ function AiSetupForm({ initial }: { initial: RuntimeSettings }) {
   const [model, setModel] = useState(initial.llm_model ?? "");
   const [baseUrl, setBaseUrl] = useState(initial.ai_provider === "custom" ? (initial.llm_base_url ?? "") : "");
   const [key, setKey] = useState("");
-  const [result, setResult] = useState<{ ok: boolean; message: string } | null>(null);
+  const [result, setResult] = useState<AiTestResult | null>(null);
   const preset = initial.presets.find((p) => p.id === provider);
   const sameProvider = provider === initial.ai_provider;
 
@@ -78,7 +80,7 @@ function AiSetupForm({ initial }: { initial: RuntimeSettings }) {
   const test = useMutation({
     mutationFn: () =>
       withReauth(() =>
-        api.post<{ ok: boolean; message: string }>("/settings/runtime/test-ai", {
+        api.post<AiTestResult>("/settings/runtime/test-ai", {
           provider,
           model: model || undefined,
           base_url: provider === "custom" ? baseUrl : undefined,
@@ -161,7 +163,7 @@ function AiSetupForm({ initial }: { initial: RuntimeSettings }) {
             </p>
           ) : null}
           <details className="mb-3">
-            <summary className="cursor-pointer text-sm font-medium">Modelo (avançado)</summary>
+            <summary className="cursor-pointer text-sm font-medium">Modelo (avançado){model ? `: ${model}` : ""}</summary>
             <div className="mt-2">
               <Field label="Nome do modelo" hint={preset ? `Sugestão: ${preset.model}` : undefined}>
                 {(id) => <input id={id} className="input" value={model} onChange={(e) => setModel(e.target.value)} />}
@@ -177,7 +179,28 @@ function AiSetupForm({ initial }: { initial: RuntimeSettings }) {
         <p role="status" className={`mb-3 text-sm font-medium ${result.ok ? "text-[var(--color-brand)]" : "text-[var(--color-urgent)]"}`}>
           {result.ok ? "✓ " : "✗ "}
           {result.message}
+          {result.detail ? <span className="muted mt-1 block text-xs font-normal">Resposta do provedor: {result.detail}</span> : null}
         </p>
+      ) : null}
+      {result && !result.ok && result.suggestions?.length ? (
+        <div className="mb-3">
+          <p className="mb-2 text-sm">Modelos disponíveis para a sua chave. Toque em um para usar e teste de novo:</p>
+          <div className="flex flex-wrap gap-2">
+            {result.suggestions.map((m) => (
+              <button
+                key={m}
+                type="button"
+                className="btn btn-secondary min-h-11 text-xs"
+                onClick={() => {
+                  setModel(m);
+                  setResult(null);
+                }}
+              >
+                {m}
+              </button>
+            ))}
+          </div>
+        </div>
       ) : null}
       <div className="flex flex-wrap gap-2">
         {provider !== "rules" ? (

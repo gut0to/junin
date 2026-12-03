@@ -338,6 +338,55 @@ def test_openai_compatible_provider_against_local_transport(monkeypatch: pytest.
     assert exc.value.code == "http_500"
 
 
+def test_provider_falls_back_to_json_object_when_strict_schema_is_refused(monkeypatch: pytest.MonkeyPatch) -> None:
+    """Gemini answers HTTP 400 to a strict schema this size; the classifier must still work and stay validated."""
+    set_env(monkeypatch, AI_MODE="provider", LLM_API_KEY="test-key-not-real", LLM_BASE_URL="https://strict-refuser.example/v1", LLM_MODEL="m-loose")
+    llm.breaker.reset()
+    llm._loose_json.clear()
+    formats: list[str] = []
+
+    def handler(request: httpx.Request) -> httpx.Response:
+        body = json.loads(request.content)
+        formats.append(body["response_format"]["type"])
+        if body["response_format"]["type"] == "json_schema":
+            return httpx.Response(400, json=[{"error": {"message": "schema too complex"}}])
+        assert "JSON Schema" in body["messages"][0]["content"]
+        return httpx.Response(200, json={"choices": [{"message": {"content": '{"candidates": []}'}}]})
+
+    p = llm.OpenAICompatibleProvider(transport=httpx.MockTransport(handler))
+    for _ in range(4):
+        assert p.classify({"messages": []}).data == {"candidates": []}
+    # Strict is tried once; afterwards the process remembers and goes straight to json_object.
+    assert formats == ["json_schema", "json_object", "json_object", "json_object", "json_object"]
+    assert not llm.breaker.open and llm.breaker.failures == 0
+
+    def wrong_shape(_: httpx.Request) -> httpx.Response:
+        return httpx.Response(200, json={"choices": [{"message": {"content": '{"candidates": "x"}'}}]})
+
+    with pytest.raises(llm.LLMError) as exc:
+        llm.OpenAICompatibleProvider(transport=httpx.MockTransport(wrong_shape)).classify({"messages": []})
+    assert exc.value.code == "schema_mismatch"
+    llm._loose_json.clear()
+
+
+def test_probe_explains_a_missing_model_and_suggests_chat_models() -> None:
+    def handler(request: httpx.Request) -> httpx.Response:
+        if request.method == "GET":
+            assert request.url.path.endswith("/models")
+            ids = ["models/gemini-retired"]
+            ids += ["models/agent-preview-latest", "models/gemini-flash-latest", "models/gemini-old-tts", "models/text-embedding-9", "models/gemini-flash-lite-latest", "models/gemini-9-pro"]
+            return httpx.Response(200, json={"data": [{"id": i} for i in ids]})
+        return httpx.Response(404, json=[{"error": {"message": "Model retired for key secret-key-123. Use another."}}])
+
+    r = llm.probe("https://p.example/v1", "gemini-retired", "secret-key-123", transport=httpx.MockTransport(handler))
+    assert (r.ok, r.code) == (False, "http_404")
+    assert r.detail == "Model retired for key ***. Use another."
+    assert r.suggestions == ["gemini-flash-latest", "gemini-flash-lite-latest", "gemini-9-pro", "agent-preview-latest"]
+
+    ok = llm.probe("https://p.example/v1", "m", "k", transport=httpx.MockTransport(lambda _: httpx.Response(200, json={"choices": [{"message": {"content": "ok"}}]})))
+    assert ok.ok and ok.code == "ok" and ok.suggestions == []
+
+
 def test_circuit_breaker_opens_after_failures(monkeypatch: pytest.MonkeyPatch) -> None:
     set_env(monkeypatch, AI_MODE="provider", LLM_API_KEY="test-key-not-real")
     llm.breaker.reset()

@@ -63,11 +63,11 @@ def test_ai(body: AiTestIn, db: Session = Depends(db_dep), authed: Authed = Depe
     key = (body.api_key or "").strip() or runtime.stored_api_key(secrets) or ""
     if not key:
         raise invalid("Cole a chave de API para testar.", "api_key_required")
-    ok, code, latency = llm.probe(base_url, model, key)
-    audit(db, authed.ctx.workspace_id, authed.ctx.actor, "settings.ai_tested", "app_settings", None, provider=body.provider, result=code)
+    r = llm.probe(base_url, model, key)
+    audit(db, authed.ctx.workspace_id, authed.ctx.actor, "settings.ai_tested", "app_settings", None, provider=body.provider, result=r.code)
     db.commit()
-    message = "Conexão funcionando." if ok else llm.PROBE_MESSAGES.get(code, f"Falhou ({code}).")
-    return {"ok": ok, "code": code, "message": message, "latency_ms": latency}
+    message = "Conexão funcionando." if r.ok else llm.PROBE_MESSAGES.get(r.code, f"Falhou ({r.code}).")
+    return {"ok": r.ok, "code": r.code, "message": message, "latency_ms": r.latency_ms, "detail": r.detail, "suggestions": r.suggestions}
 
 
 def _check_public_https(url: str) -> None:

@@ -36,7 +36,7 @@ AiProvider = Literal["rules", "gemini", "xai", "openai", "custom"]
 
 # OpenAI-compatible endpoints the UI offers out of the box. The model is only a suggestion.
 PRESETS: dict[str, dict[str, str]] = {
-    "gemini": {"label": "Google Gemini", "base_url": "https://generativelanguage.googleapis.com/v1beta/openai", "model": "gemini-2.5-flash", "key_url": "https://aistudio.google.com/apikey"},
+    "gemini": {"label": "Google Gemini", "base_url": "https://generativelanguage.googleapis.com/v1beta/openai", "model": "gemini-flash-lite-latest", "key_url": "https://aistudio.google.com/apikey"},
     "xai": {"label": "xAI Grok", "base_url": "https://api.x.ai/v1", "model": "grok-3-mini", "key_url": "https://console.x.ai"},
     "openai": {"label": "OpenAI", "base_url": "https://api.openai.com/v1", "model": "gpt-4.1-mini", "key_url": "https://platform.openai.com/api-keys"},
 }

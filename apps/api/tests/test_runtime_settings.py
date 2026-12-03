@@ -86,14 +86,16 @@ def test_ai_test_button_uses_typed_or_stored_key(owner: Api, monkeypatch: pytest
 
     calls: list[tuple[str, str, str]] = []
 
-    def fake_probe(base_url: str, model: str, api_key: str, *_: Any, **__: Any) -> tuple[bool, str, int]:
+    def fake_probe(base_url: str, model: str, api_key: str, *_: Any, **__: Any) -> llm.ProbeResult:
         calls.append((base_url, model, api_key))
-        return (api_key == "chave-boa-0123456789", "ok" if api_key == "chave-boa-0123456789" else "http_401", 12)
+        good = api_key == "chave-boa-0123456789"
+        return llm.ProbeResult(good, "ok" if good else "http_401", 12, None if good else "API key not valid")
 
     monkeypatch.setattr(llm, "probe", fake_probe)
     assert owner.post("/settings/runtime/test-ai", json={"provider": "gemini"}).json()["code"] == "api_key_required"
     r = owner.ok("post", "/settings/runtime/test-ai", json={"provider": "gemini", "api_key": "chave-ruim-0123456789"})
-    assert r == {"ok": False, "code": "http_401", "message": "Chave de API recusada pelo provedor.", "latency_ms": 12}
+    assert r == {"ok": False, "code": "http_401", "message": "Chave de API recusada pelo provedor.", "latency_ms": 12, "detail": "API key not valid", "suggestions": []}
+    assert calls[-1][1] == "gemini-flash-lite-latest"
     owner.ok("patch", "/settings/runtime", json={"version": 0, "ai_provider": "xai", "llm_api_key": "chave-boa-0123456789"})
     r = owner.ok("post", "/settings/runtime/test-ai", json={"provider": "xai"})
     assert r["ok"] is True
