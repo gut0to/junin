@@ -49,7 +49,14 @@ jobs:
       - run: uv run ruff check .
       - run: uv run ruff format --check .
       - run: uv run mypy src tests
-      # The backup/restore roundtrip needs pg_dump 17; it runs inside the API image in `api-image`.
+      # The runner ships pg_dump 16, which refuses to dump the PostgreSQL 17 test server.
+      # Install the matching client so the backup/restore roundtrip test runs here too.
+      - name: Install PostgreSQL 17 client
+        run: |
+          sudo apt-get update -qq
+          sudo apt-get install -y -qq postgresql-client-17
+          echo /usr/lib/postgresql/17/bin >> "$GITHUB_PATH"
+      - run: pg_dump --version
       - run: uv run pytest -q -rs
 
   api-image:
@@ -63,7 +70,7 @@ jobs:
         run: docker compose -f compose.test.yml down
 
   transcriber:
-    name: Transcritor (ruff, mypy, pytest)
+    name: Transcriber (ruff, mypy, pytest)
     runs-on: ubuntu-24.04
     defaults: { run: { working-directory: apps/transcriber } }
     steps:
@@ -105,7 +112,7 @@ jobs:
       - run: npm run build
 
   wa-collector:
-    name: Coletor WhatsApp (lint, typecheck, unit, build)
+    name: WhatsApp collector (lint, typecheck, unit, build)
     runs-on: ubuntu-24.04
     defaults: { run: { working-directory: apps/wa-collector } }
     env: { PUPPETEER_SKIP_DOWNLOAD: "1" }

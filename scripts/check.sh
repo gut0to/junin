@@ -18,7 +18,7 @@ uv run ruff format --check .
 uv run mypy src tests
 uv run pytest -q
 
-step "Transcritor: ruff, mypy, pytest"
+step "Transcriber: ruff, mypy, pytest"
 cd "$ROOT/apps/transcriber"
 uv sync --frozen
 uv run ruff check .
@@ -42,7 +42,7 @@ npm run typecheck
 npm test
 npm run build
 
-step "Coletor WhatsApp: lint, typecheck, unit, build"
+step "WhatsApp collector: lint, typecheck, unit, build"
 cd "$ROOT/apps/wa-collector"
 PUPPETEER_SKIP_DOWNLOAD=1 npm ci --no-audit --no-fund
 npm run lint
