@@ -25,17 +25,16 @@ Branch de entrega: `feat/junin-v1` (local, sem remoto e sem push).
   - `docker compose up -d --wait` deixou tudo saudável. Smoke test pelo Caddy: health OK, `/internal` bloqueado, CSP/HSTS presentes, login, CSRF e criação de dados OK.
   - Backup feito e restore via `scripts/restore.sh` verificado: o dado criado depois do backup sumiu e as contagens conferem.
 
-## Em andamento
-- Build das imagens dos perfis `whatsapp` e `audio`.
-- Documentação:
-  - README, CHANGELOG, VALIDATION, RUNBOOK, ADRs, licenças de terceiros, checklist do piloto, instruções para iPhone e desktop, e publicação manual.
-- Excalidraw do fluxo em `docs/fluxo-junin.excalidraw`.
+## Concluído (fechamento)
+- Imagens dos perfis `whatsapp` e `audio` construídas e testadas (coletor e transcritor reais).
+- Documentação: README, CHANGELOG, VALIDATION, RUNBOOK, ADR-001..007, THIRD_PARTY_LICENSES, PILOTO.
+- Diagrama do fluxo: `docs/fluxo-junin.excalidraw`.
+- Tag local `v0.1.0-rc.1` (sem push; sem remoto).
 
-## Pendente
-- Gate final: rodar check completo, git limpo e tag `v0.1.0-rc.1`.
-- Validações externas ficam como PENDENTES (não aprovadas):
-  - WhatsApp real em conta de teste;
-  - push em iPhone real;
-  - Grok Bot e LLM com chave real;
-  - CI no GitHub (sem remoto aqui);
-  - HTTPS com domínio real.
+## Pendente (externo; NÃO aprovado)
+- WhatsApp real em conta de teste; push em iPhone real; Grok Bot e LLM com chave real;
+  CI no GitHub (sem remoto aqui); HTTPS com domínio real; piloto de 1–2 semanas.
+  Detalhes em docs/VALIDATION.md e docs/PILOTO.md.
+
+## Estado
+Release candidata `v0.1.0-rc.1` pronta. Testes internos verdes. A publicação (remoto, push) fica com o proprietário.
