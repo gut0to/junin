@@ -513,6 +513,20 @@ function IntegrationsTab() {
       </section>
       <section className="card p-4">
         <div className="mb-2 flex flex-wrap items-center justify-between gap-2">
+          <h2 className="font-semibold">Busca por significado</h2>
+          <StatusBadge status={d.semantic_search.mode === "disabled" ? "disabled" : "configured"} label={d.semantic_search.mode === "disabled" ? "Desativada" : "Ativa"} />
+        </div>
+        <p className="text-sm">
+          {d.semantic_search.mode === "disabled"
+            ? (d.semantic_search.detail ?? "Busca semântica desligada: a busca usa só o texto.")
+            : `${d.semantic_search.external ? "Provedor externo" : "Modelo local, sem envio para fora do servidor"}: ${d.semantic_search.model ?? "modelo não informado"} · ${d.semantic_search.indexed} item(ns) indexado(s).`}
+        </p>
+        {d.semantic_search.external ? (
+          <p className="mt-1 text-xs text-[var(--color-warn)]">Textos de tarefas, notas e mensagens autorizadas são enviados ao provedor para gerar a busca. Confira os termos de uso de dados do provedor.</p>
+        ) : null}
+      </section>
+      <section className="card p-4">
+        <div className="mb-2 flex flex-wrap items-center justify-between gap-2">
           <h2 className="font-semibold">Rotina do Grok (webhook)</h2>
           <StatusBadge status={d.grok_webhook.configured ? "configured" : "disabled"} />
         </div>

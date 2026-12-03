@@ -20,7 +20,7 @@ from junin.api.deps import Authed, ctx_dep, current, db_dep, limit
 from junin.config import get_settings
 from junin.errors import AppError, invalid
 from junin.intelligence import llm
-from junin.models import ApiToken, Connection, Contact, Delivery, IngestNonce, JobRun, Message, Outbox, UsageDaily
+from junin.models import ApiToken, Connection, Contact, Delivery, Embedding, IngestNonce, JobRun, Message, Outbox, UsageDaily
 from junin.security.crypto import decrypt, new_token, token_hash
 from junin.services.audit import audit
 from junin.services.auth import Ctx, require_recent_auth
@@ -138,6 +138,13 @@ def integrations(db: Session = Depends(db_dep), ctx: Ctx = Depends(ctx_dep)) -> 
             "endpoint": f"{s.app_base_url}/mcp" if s.mcp_enabled else None,
         },
         "transcriber": {"configured": bool(s.transcriber_url), "audio_enabled": s.wa_audio_enabled},
+        "semantic_search": {
+            "mode": s.embeddings_mode if s.embeddings_configured else "disabled",
+            "model": s.embeddings_model if s.embeddings_configured else None,
+            "external": s.embeddings_configured and s.embeddings_mode == "provider",
+            "indexed": db.scalar(select(func.count()).where(Embedding.workspace_id == ws)) or 0,
+            "detail": None if s.embeddings_configured else "Busca semântica desligada: a busca usa só o texto.",
+        },
         "scheduler": job("scheduler"),
         "dispatcher": job("dispatcher"),
         "outbox": {

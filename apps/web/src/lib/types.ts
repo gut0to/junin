@@ -130,6 +130,7 @@ export interface Integrations {
   grok_webhook: { configured: boolean; failed_7d: number; last_status: string | null; last_error_code: string | null; note: string };
   mcp: { enabled: boolean; active_tokens: number; endpoint: string | null };
   transcriber: { configured: boolean; audio_enabled: boolean };
+  semantic_search: { mode: "disabled" | "local" | "provider"; model: string | null; external: boolean; indexed: number; detail: string | null };
   scheduler: JobInfo | null;
   dispatcher: JobInfo | null;
   outbox: { pending: number; dead: number; oldest_age_s: number };

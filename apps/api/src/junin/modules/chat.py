@@ -156,10 +156,10 @@ def _rules_reply(db: Session, ctx: Ctx, session: ChatSession, text: str) -> tupl
         a = _propose(db, ctx, session, "create_reminder", args, _describe("create_reminder", args, zone))
         return "Posso criar este lembrete. Confirme abaixo.", [], [a]
     if m := re.match(r"^(buscar|busca|procurar|procure|pesquisar|pesquise)\s+(.+)$", norm):
-        from junin.modules.search import ALL_TYPES, search
+        from junin.modules.search import ALL_TYPES, hybrid_search
 
         q = text[len(text) - len(m.group(2)) :].strip()
-        hits = search(db, ctx, q, set(ALL_TYPES))
+        hits, _ = hybrid_search(db, ctx, q, set(ALL_TYPES))
         if not hits:
             return f"Nada encontrado para “{q}”.", [], []
         lines = [f"• {h.title}" + (f" — {h.snippet[:80]}" if h.snippet else "") for h in hits[:8]]

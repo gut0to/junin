@@ -2799,6 +2799,12 @@ export interface components {
             contact_id?: string | null;
             /** Occurred At */
             occurred_at?: string | null;
+            /**
+             * Match
+             * @default text
+             * @enum {string}
+             */
+            match: "text" | "semantic" | "both";
         };
         /** SearchOut */
         SearchOut: {
@@ -2808,6 +2814,11 @@ export interface components {
             items: components["schemas"]["SearchHit"][];
             /** Semantic */
             semantic: boolean;
+            /**
+             * Semantic Status
+             * @enum {string}
+             */
+            semantic_status: "disabled" | "active" | "unavailable";
             /** Message Scan Limit */
             message_scan_limit: number;
         };

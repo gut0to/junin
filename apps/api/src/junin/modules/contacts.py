@@ -15,6 +15,7 @@ from junin.api.deps import Authed, ctx_dep, current, db_dep
 from junin.errors import AppError, invalid
 from junin.models import Contact, Media, MemoryFact, Message, Note, Obligation, Project, ProjectContact, Task
 from junin.security.crypto import decrypt, encrypt, lookup_hash
+from junin.services import semantic
 from junin.services.audit import audit
 from junin.services.auth import Ctx, require_recent_auth
 from junin.services.common import check_version, get_owned, paginate
@@ -226,6 +227,7 @@ def revoke_contact(contact_id: uuid.UUID, db: Session = Depends(db_dep), ctx: Ct
     c.allowed = False
     c.audio_opt_in = False
     c.version += 1
+    semantic.drop_contact(db, ctx.workspace_id, c.id)
     audit(db, ctx.workspace_id, ctx.actor, "consent.contact_revoked", "contact", c.id)
     db.commit()
     return to_out(db, c)
@@ -238,6 +240,7 @@ def block_contact(contact_id: uuid.UUID, db: Session = Depends(db_dep), ctx: Ctx
     c.audio_opt_in = False
     c.blocked_at = utcnow()
     c.version += 1
+    semantic.drop_contact(db, ctx.workspace_id, c.id)
     audit(db, ctx.workspace_id, ctx.actor, "consent.contact_blocked", "contact", c.id)
     db.commit()
     return to_out(db, c)

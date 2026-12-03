@@ -104,6 +104,11 @@ def lookup_hash(value: str) -> str:
     return hmac.new(_lookup_key(), value.strip().lower().encode(), hashlib.sha256).hexdigest()
 
 
+def content_hash(value: str) -> str:
+    """Keyed hash of exact content (change detection without storing plaintext)."""
+    return hmac.new(_lookup_key(), b"content:" + value.encode("utf-8"), hashlib.sha256).hexdigest()
+
+
 def token_hash(token: str) -> str:
     """Hash of an opaque bearer/session token, peppered with SESSION_SECRET."""
     pepper = get_settings().session_secret.encode()

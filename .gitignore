@@ -60,3 +60,6 @@ coverage/
 *.swp
 .DS_Store
 Thumbs.db
+
+# artefatos dos testes da API (JUNIN_TEST_TMP)
+apps/api/tests/.tmp/

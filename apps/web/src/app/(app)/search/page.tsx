@@ -20,6 +20,12 @@ const TYPES = [
 ];
 const TYPE_LABEL: Record<string, string> = { task: "Tarefa", note: "Nota", event: "Evento", message: "Mensagem", obligation: "Pendência", contact: "Contato", project: "Projeto" };
 
+const SEMANTIC_NOTE: Record<"disabled" | "active" | "unavailable", string> = {
+  active: " e por significado",
+  disabled: " (busca por significado não habilitada nesta instalação)",
+  unavailable: " (busca por significado indisponível agora; resultados só por texto)",
+};
+
 export default function SearchPage() {
   const tz = useTz();
   const [q, setQ] = useState("");
@@ -70,6 +76,7 @@ export default function SearchPage() {
                 <Link href={h.link} className="card block p-3 hover:border-[var(--color-accent)]">
                   <span className="flex items-center gap-2 text-xs">
                     <span className="chip">{TYPE_LABEL[h.type] ?? h.type}</span>
+                    {h.match === "semantic" ? <span className="chip">por significado</span> : null}
                     {h.occurred_at ? <span className="muted">{formatDateTime(h.occurred_at, tz)}</span> : null}
                   </span>
                   <span className="mt-1 block font-medium">{h.title}</span>
@@ -79,7 +86,7 @@ export default function SearchPage() {
             ))}
           </ul>
           <p className="muted mt-3 text-xs">
-            Busca textual{res.data.semantic ? " e semântica" : " (busca semântica não habilitada nesta instalação)"}. Mensagens verificadas: até {res.data.message_scan_limit} mais recentes.
+            Busca textual{SEMANTIC_NOTE[res.data.semantic_status]}. Mensagens verificadas: até {res.data.message_scan_limit} mais recentes.
           </p>
         </>
       ) : (

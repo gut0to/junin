@@ -4,13 +4,17 @@ Text search uses SQL ILIKE for user-authored content (tasks, notes, events,
 contacts) and a bounded decrypt-and-match scan for encrypted message bodies
 of currently allowed contacts. No plaintext message index exists, so message
 search is limited to the most recent MESSAGE_SCAN_LIMIT messages (ADR-004).
-Semantic search (pgvector) is P1-optional and disabled unless configured.
+Semantic search (ADR-008) is optional: when an embeddings engine is configured,
+results are fused with the text results (reciprocal rank fusion), so meaning
+matches ("pagar o boleto" ~ "quitar a fatura") appear even without shared words.
+If the engine is unavailable the text search still answers, with a real status.
 """
 
 from __future__ import annotations
 
+import logging
 import uuid
-from typing import Any
+from typing import Any, Literal
 
 from fastapi import APIRouter, Depends, Query
 from pydantic import BaseModel
@@ -21,10 +25,15 @@ from junin.api.deps import ctx_dep, db_dep, limit
 from junin.intelligence.text import normalize
 from junin.models import CalendarEvent, Contact, Message, Note, Obligation, Task
 from junin.security.crypto import decrypt
+from junin.services import semantic
 from junin.services.audit import audit
 from junin.services.auth import Ctx
 
+log = logging.getLogger("junin.search")
 router = APIRouter(tags=["search"])
+SemanticStatus = Literal["disabled", "active", "unavailable"]
+RRF_K = 60
+_SEMANTIC_TYPES = {"tasks": "task", "notes": "note", "events": "event", "messages": "message"}
 MESSAGE_SCAN_LIMIT = 3000
 ALL_TYPES = ("tasks", "notes", "contacts", "events", "messages", "obligations")
 
@@ -37,12 +46,14 @@ class SearchHit(BaseModel):
     link: str
     contact_id: uuid.UUID | None = None
     occurred_at: str | None = None
+    match: Literal["text", "semantic", "both"] = "text"
 
 
 class SearchOut(BaseModel):
     query: str
     items: list[SearchHit]
     semantic: bool
+    semantic_status: SemanticStatus
     message_scan_limit: int
 
 
@@ -122,6 +133,74 @@ def search_messages(db: Session, ctx: Ctx, q: str, contact_id: uuid.UUID | None,
     return hits
 
 
+def _semantic_hit(db: Session, ws: uuid.UUID, h: semantic.SemanticHit, contact_id: uuid.UUID | None) -> SearchHit | None:
+    """Re-read the source row: returns None if it is gone, in the trash, out of filter or no longer allowed."""
+    if h.source_type == "task":
+        t = db.get(Task, h.source_id)
+        if t is None or t.workspace_id != ws or (contact_id and t.contact_id != contact_id):
+            return None
+        return SearchHit(type="task", id=t.id, title=t.title, snippet=(t.description or "")[:160] or None, link=f"/tasks?open={t.id}", contact_id=t.contact_id, match="semantic")
+    if h.source_type == "note":
+        n = db.get(Note, h.source_id)
+        if n is None or n.workspace_id != ws or n.deleted_at is not None or (contact_id and n.contact_id != contact_id):
+            return None
+        return SearchHit(type="note", id=n.id, title=n.title, snippet=n.body[:160], link=f"/notes?open={n.id}", contact_id=n.contact_id, match="semantic")
+    if h.source_type == "event":
+        e = db.get(CalendarEvent, h.source_id)
+        if e is None or e.workspace_id != ws or (contact_id and e.contact_id != contact_id):
+            return None
+        return SearchHit(type="event", id=e.id, title=e.title, link=f"/calendar?event={e.id}", contact_id=e.contact_id, match="semantic")
+    m = db.get(Message, h.source_id)
+    if m is None or m.workspace_id != ws or m.deleted_at is not None or m.body_enc is None or (contact_id and m.contact_id != contact_id):
+        return None
+    c = db.get(Contact, m.contact_id)
+    if c is None or not c.allowed or c.blocked_at is not None:
+        return None
+    body = decrypt(m.body_enc, f"{ws}:message") or ""
+    return SearchHit(
+        type="message",
+        id=m.id,
+        title="Mensagem " + ("recebida" if m.direction == "incoming" else "enviada"),
+        snippet=body[:160],
+        link=f"/contacts/{m.contact_id}?tab=messages",
+        contact_id=m.contact_id,
+        occurred_at=m.occurred_at.isoformat(),
+        match="semantic",
+    )
+
+
+def hybrid_search(db: Session, ctx: Ctx, q: str, types: set[str], contact_id: uuid.UUID | None = None, max_items: int = 50) -> tuple[list[SearchHit], SemanticStatus]:
+    """Text search fused with semantic ranking when an embeddings engine is configured."""
+    lexical = search(db, ctx, q, types, contact_id, max_items)
+    embedder = semantic.get_embedder()
+    stypes = {_SEMANTIC_TYPES[t] for t in types if t in _SEMANTIC_TYPES}
+    if embedder is None or not stypes:
+        return lexical, "disabled"
+    try:
+        ranked = semantic.rank(db, ctx.workspace_id, q, stypes, embedder)
+    except semantic.EmbeddingError as exc:
+        log.warning("semantic_search_unavailable", extra={"error_code": exc.code})
+        return lexical, "unavailable"
+    scores: dict[tuple[str, uuid.UUID], float] = {}
+    hits: dict[tuple[str, uuid.UUID], SearchHit] = {}
+    for i, h in enumerate(lexical):
+        key = (h.type, h.id)
+        hits[key] = h
+        scores[key] = scores.get(key, 0.0) + 1.0 / (RRF_K + i + 1)
+    for i, sh in enumerate(ranked):
+        key = (sh.source_type, sh.source_id)
+        if key in hits:
+            hits[key] = hits[key].model_copy(update={"match": "both"})
+        else:
+            hit = _semantic_hit(db, ctx.workspace_id, sh, contact_id)
+            if hit is None:
+                continue
+            hits[key] = hit
+        scores[key] = scores.get(key, 0.0) + 1.0 / (RRF_K + i + 1)
+    ordered = sorted(hits, key=lambda k: scores[k], reverse=True)
+    return [hits[k] for k in ordered][:max_items], "active"
+
+
 @router.get("/search", response_model=SearchOut, dependencies=[Depends(limit("search", 60))])
 def get_search(
     q: str = Query(min_length=2, max_length=200),
@@ -131,7 +210,7 @@ def get_search(
     ctx: Ctx = Depends(ctx_dep),
 ) -> SearchOut:
     wanted = set(types.split(",")) & set(ALL_TYPES) if types else set(ALL_TYPES)
-    hits = search(db, ctx, q.strip(), wanted, contact_id)
-    audit(db, ctx.workspace_id, ctx.actor, "search.performed", count=len(hits))
+    hits, status = hybrid_search(db, ctx, q.strip(), wanted, contact_id)
+    audit(db, ctx.workspace_id, ctx.actor, "search.performed", count=len(hits), status=status)
     db.commit()
-    return SearchOut(query=q, items=hits, semantic=False, message_scan_limit=MESSAGE_SCAN_LIMIT)
+    return SearchOut(query=q, items=hits, semantic=status == "active", semantic_status=status, message_scan_limit=MESSAGE_SCAN_LIMIT)

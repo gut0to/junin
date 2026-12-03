@@ -26,6 +26,14 @@ uv run ruff format --check .
 uv run mypy src tests
 uv run pytest -q
 
+step "Embedder: ruff, mypy, pytest"
+cd "$ROOT/apps/embedder"
+uv sync --frozen
+uv run ruff check .
+uv run ruff format --check .
+uv run mypy src tests
+uv run pytest -q
+
 step "Web: lint, typecheck, unit, build"
 cd "$ROOT/apps/web"
 npm ci --no-audit --no-fund

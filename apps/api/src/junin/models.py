@@ -24,6 +24,7 @@ from sqlalchemy import (
     ForeignKeyConstraint,
     Index,
     Integer,
+    LargeBinary,
     MetaData,
     String,
     Text,
@@ -331,6 +332,34 @@ class Message(Base, WsEntity):
         Index("ix_messages_contact_time", "workspace_id", "contact_id", "occurred_at"),
         CheckConstraint("direction in ('incoming','outgoing')", name="direction"),
         CheckConstraint("kind in ('text','audio','image','document','reaction','other')", name="kind"),
+    )
+
+
+class Embedding(Base, WsEntity):
+    """Encrypted semantic vector of one source row (ADR-008). Deleted with its source (FK cascade)."""
+
+    __tablename__ = "embeddings"
+    source_type: Mapped[str] = mapped_column(String(10))
+    task_id: Mapped[uuid.UUID | None] = mapped_column(UUID(as_uuid=True))
+    note_id: Mapped[uuid.UUID | None] = mapped_column(UUID(as_uuid=True))
+    event_id: Mapped[uuid.UUID | None] = mapped_column(UUID(as_uuid=True))
+    message_id: Mapped[uuid.UUID | None] = mapped_column(UUID(as_uuid=True))
+    content_hash: Mapped[str] = mapped_column(String(64))
+    model: Mapped[str] = mapped_column(String(160))
+    dim: Mapped[int] = mapped_column(Integer)
+    vector_enc: Mapped[bytes] = mapped_column(LargeBinary)
+    __table_args__ = (
+        ws_fk(["task_id"], "tasks", "CASCADE"),
+        ws_fk(["note_id"], "notes", "CASCADE"),
+        ws_fk(["event_id"], "calendar_events", "CASCADE"),
+        ws_fk(["message_id"], "messages", "CASCADE"),
+        UniqueConstraint("workspace_id", "task_id", name="uq_embeddings_task"),
+        UniqueConstraint("workspace_id", "note_id", name="uq_embeddings_note"),
+        UniqueConstraint("workspace_id", "event_id", name="uq_embeddings_event"),
+        UniqueConstraint("workspace_id", "message_id", name="uq_embeddings_message"),
+        Index("ix_embeddings_ws_type", "workspace_id", "source_type"),
+        CheckConstraint("source_type in ('task','note','event','message')", name="source_type"),
+        CheckConstraint("num_nonnulls(task_id, note_id, event_id, message_id) = 1", name="one_source"),
     )
 
 

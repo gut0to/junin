@@ -204,6 +204,6 @@ def test_pagination_cursor_on_tasks(owner: Api) -> None:
 def test_health_endpoints(owner: Api) -> None:
     assert owner.client.get("/health/live").json() == {"status": "ok"}
     ready = owner.client.get("/health/ready").json()
-    assert ready["status"] == "ok" and ready["checks"]["database"] == "ok" and ready["checks"]["migration"] == "0001"
+    assert ready["status"] == "ok" and ready["checks"]["database"] == "ok" and ready["checks"]["migration"] == "0002"
     r = owner.client.get("/api/v1/tasks")
     assert r.headers["x-content-type-options"] == "nosniff" and r.headers["x-request-id"]

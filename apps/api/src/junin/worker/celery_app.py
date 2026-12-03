@@ -22,6 +22,8 @@ app.conf.update(
     timezone="UTC",
     beat_schedule={
         "scheduler-tick": {"task": "junin.tick", "schedule": 30.0},
+        # Off the scheduler tick on purpose: embedding calls must never delay reminders.
+        "semantic-index": {"task": "junin.semantic_index", "schedule": 120.0},
     },
 )
 
@@ -58,6 +60,18 @@ def tick() -> dict[str, int]:
     db = new_session()
     try:
         return run_tick(db)
+    finally:
+        db.close()
+
+
+@app.task(name="junin.semantic_index")
+def semantic_index() -> dict[str, int]:
+    from junin.db import new_session
+    from junin.services.semantic import run_indexer
+
+    db = new_session()
+    try:
+        return run_indexer(db)
     finally:
         db.close()
 

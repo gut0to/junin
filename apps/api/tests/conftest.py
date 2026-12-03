@@ -92,6 +92,9 @@ def _clean(monkeypatch: pytest.MonkeyPatch) -> Iterator[None]:
     from junin.intelligence import llm
 
     llm.set_provider_override(None)
+    from junin.services import semantic
+
+    semantic.set_embedder_override(None)
 
 
 def set_env(monkeypatch: pytest.MonkeyPatch, **values: str | None) -> None:

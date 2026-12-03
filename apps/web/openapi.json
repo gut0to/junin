@@ -9157,6 +9157,16 @@
        }
       ],
       "title": "Occurred At"
+     },
+     "match": {
+      "type": "string",
+      "enum": [
+       "text",
+       "semantic",
+       "both"
+      ],
+      "title": "Match",
+      "default": "text"
      }
     },
     "type": "object",
@@ -9185,6 +9195,15 @@
       "type": "boolean",
       "title": "Semantic"
      },
+     "semantic_status": {
+      "type": "string",
+      "enum": [
+       "disabled",
+       "active",
+       "unavailable"
+      ],
+      "title": "Semantic Status"
+     },
      "message_scan_limit": {
       "type": "integer",
       "title": "Message Scan Limit"
@@ -9195,6 +9214,7 @@
      "query",
      "items",
      "semantic",
+     "semantic_status",
      "message_scan_limit"
     ],
     "title": "SearchOut"

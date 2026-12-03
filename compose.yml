@@ -219,6 +219,43 @@ services:
     networks: [backend]
     deploy: { resources: { limits: { memory: 2g, cpus: "2.0" } } }
 
+  # Busca por significado com modelo local pequeno (ADR-008). Perfil opcional `semantic`.
+  embedder-model:
+    <<: *hardening
+    profiles: ["semantic"]
+    image: junin-embedder:${JUNIN_VERSION:-0.1.0}
+    build: { context: apps/embedder }
+    # One-off download into the volume; the embedder itself runs offline.
+    command: ["python", "-m", "junin_embedder.fetch_model"]
+    restart: "no"
+    environment:
+      EMBEDDER_MODEL: ${EMBEDDINGS_LOCAL_MODEL:-sentence-transformers/paraphrase-multilingual-MiniLM-L12-v2}
+    volumes: [embedder_models:/models]
+    networks: [egress]
+
+  embedder:
+    <<: *hardening
+    profiles: ["semantic"]
+    image: junin-embedder:${JUNIN_VERSION:-0.1.0}
+    build: { context: apps/embedder }
+    environment:
+      WA_SERVICE_TOKEN: ${WA_SERVICE_TOKEN:-}
+      EMBEDDER_MODEL: ${EMBEDDINGS_LOCAL_MODEL:-sentence-transformers/paraphrase-multilingual-MiniLM-L12-v2}
+      EMBEDDER_THREADS: "2"
+      HF_HUB_OFFLINE: "1"
+    read_only: true
+    tmpfs: ["/tmp:size=64m"]
+    volumes: [embedder_models:/models:ro]
+    depends_on:
+      embedder-model: { condition: service_completed_successfully }
+    healthcheck:
+      test: ["CMD", "python", "-c", "import urllib.request,sys; sys.exit(0 if urllib.request.urlopen('http://127.0.0.1:8020/health', timeout=4).status == 200 else 1)"]
+      interval: 15s
+      timeout: 6s
+      retries: 10
+    networks: [backend]
+    deploy: { resources: { limits: { memory: 1g, cpus: "1.0" } } }
+
 networks:
   edge: {}
   backend:
@@ -227,6 +264,7 @@ networks:
 
 volumes:
   pgdata: {}
+  embedder_models: {}
   media: {}
   tombstones: {}
   backups: {}

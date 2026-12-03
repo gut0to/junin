@@ -58,6 +58,16 @@ class Settings(BaseSettings):
     ai_cost_per_1k_input_usd: float = 0.0
     ai_cost_per_1k_output_usd: float = 0.0
 
+    # Semantic search (R19, ADR-008): "local" uses the private `embedder` service (nothing leaves
+    # the server); "provider" uses an OpenAI-compatible external API (e.g. Gemini) and sends text out.
+    embeddings_mode: Literal["disabled", "local", "provider"] = "disabled"
+    embeddings_url: str = ""
+    embeddings_api_key: str = ""
+    embeddings_model: str = ""
+    embeddings_dimensions: int | None = None
+    embeddings_timeout_seconds: float = 20.0
+    embeddings_allowed_hosts: str = "generativelanguage.googleapis.com"
+
     grok_webhook_enabled: bool = False
     grok_webhook_url: str = ""
     grok_webhook_token: str = ""
@@ -115,6 +125,21 @@ class Settings(BaseSettings):
         return self.ai_mode == "provider" and bool(self.llm_api_key and self.llm_base_url and self.llm_model)
 
     @property
+    def embeddings_configured(self) -> bool:
+        if self.embeddings_mode == "disabled" or not (self.embeddings_url and self.embeddings_model):
+            return False
+        return bool(self.embeddings_key)
+
+    @property
+    def embeddings_key(self) -> str:
+        # The local embedder authenticates with the internal service token, like the transcriber.
+        return self.embeddings_api_key or (self.wa_service_token if self.embeddings_mode == "local" else "")
+
+    @property
+    def embeddings_hosts(self) -> set[str]:
+        return {h.strip().lower() for h in self.embeddings_allowed_hosts.split(",") if h.strip()}
+
+    @property
     def push_configured(self) -> bool:
         return self.web_push_enabled and bool(self.vapid_public_key and self.vapid_private_key and self.vapid_subject)
 
@@ -139,6 +164,13 @@ class Settings(BaseSettings):
             host = urlparse(self.llm_base_url).hostname or ""
             if host not in self.llm_hosts:
                 problems.append("LLM_BASE_URL fora de LLM_ALLOWED_HOSTS")
+        if self.embeddings_mode == "provider" and self.embeddings_url:
+            if (urlparse(self.embeddings_url).hostname or "").lower() not in self.embeddings_hosts:
+                problems.append("EMBEDDINGS_URL fora de EMBEDDINGS_ALLOWED_HOSTS")
+            if not self.embeddings_url.startswith("https://"):
+                problems.append("EMBEDDINGS_URL de provedor externo deve usar HTTPS")
+        if self.embeddings_mode == "local" and self.embeddings_url and not self.embeddings_api_key and len(self.wa_service_token) < 24:
+            problems.append("EMBEDDINGS_MODE=local exige WA_SERVICE_TOKEN (autentica o embedder)")
         if self.is_production:
             if self.fixture_mode:
                 problems.append("FIXTURE_MODE é proibido em produção")
