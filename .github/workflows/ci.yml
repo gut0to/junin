@@ -50,10 +50,13 @@ jobs:
       - run: uv run ruff format --check .
       - run: uv run mypy src tests
       # The runner ships pg_dump 16, which refuses to dump the PostgreSQL 17 test server.
-      # Install the matching client so the backup/restore roundtrip test runs here too.
+      # Install the matching client from the official PGDG repository (set up by the script
+      # shipped in postgresql-common) so the backup/restore roundtrip test runs here too.
       - name: Install PostgreSQL 17 client
         run: |
           sudo apt-get update -qq
+          sudo apt-get install -y -qq postgresql-common
+          sudo /usr/share/postgresql-common/pgdg/apt.postgresql.org.sh -y
           sudo apt-get install -y -qq postgresql-client-17
           echo /usr/lib/postgresql/17/bin >> "$GITHUB_PATH"
       - run: pg_dump --version
