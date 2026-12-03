@@ -1,153 +1,163 @@
+<div align="center">
+
 # Junin
 
-Assistente pessoal que transforma conversas autorizadas em pendências, alertas, tarefas e agenda. É um PWA mobile-first em pt-BR, com backend próprio. Funciona **sem IA, sem WhatsApp e sem Grok**: tudo isso é opcional.
+**A self-hosted personal assistant that turns your conversations into commitments, reminders, and a linked memory you can open in Obsidian.**
 
-> **Status: `v0.1.0-rc.1`.**
-> - Os testes internos estão verdes ([docs/VALIDATION.md](docs/VALIDATION.md)).
-> - Integrações externas reais **ainda não foram validadas**: WhatsApp em conta real, push no iPhone, Grok Bot, chave de LLM e HTTPS com domínio.
-> - O que foi e o que não foi testado está listado na VALIDATION, sem promessa de ausência de erros.
+Mobile-first PWA · FastAPI + PostgreSQL · works fully **without** AI, WhatsApp, or any external service
 
-- Fluxo do sistema: [docs/fluxo-junin.excalidraw](docs/fluxo-junin.excalidraw). Abra em https://excalidraw.com (menu › Abrir) ou na extensão Excalidraw do VS Code.
-- Apresentação (visão simples + visão técnica, com o ciclo da memória): [docs/apresentacao-junin.excalidraw](docs/apresentacao-junin.excalidraw).
-- Arquitetura e decisões: [docs/02-arquitetura.md](docs/02-arquitetura.md) e [docs/adr/](docs/adr/).
-- Operação e incidentes: [docs/RUNBOOK.md](docs/RUNBOOK.md). Piloto: [docs/PILOTO.md](docs/PILOTO.md).
+![Python](https://img.shields.io/badge/Python-3.12%2B-3776AB?logo=python&logoColor=white)
+![FastAPI](https://img.shields.io/badge/FastAPI-009688?logo=fastapi&logoColor=white)
+![PostgreSQL](https://img.shields.io/badge/PostgreSQL-17-4169E1?logo=postgresql&logoColor=white)
+![Next.js](https://img.shields.io/badge/Next.js-16-000000?logo=nextdotjs&logoColor=white)
+![Docker](https://img.shields.io/badge/Docker_Compose-2496ED?logo=docker&logoColor=white)
+![Status](https://img.shields.io/badge/status-v0.1.0--rc.3-orange)
 
-## Componentes
-| Serviço | O que faz |
+</div>
+
+---
+
+## Why
+
+Promises get lost in chat threads: *"I'll pay the installment on Friday"*, *"send me the proposal by Monday"*, *"she only accepts PIX"*. Junin reads **only the conversations you explicitly authorize**, finds deadlines, payments, and requests, and turns them into alerts with the original message as evidence. Then it **remembers** what matters, as linked notes you control.
+
+The interface is in Brazilian Portuguese (pt-BR). The code, APIs, and this README are in English.
+
+## Highlights
+
+| | |
 |---|---|
-| `caddy` | Única porta exposta. HTTPS automático com domínio; bloqueia `/internal`. |
-| `web` | PWA Next.js: Hoje, Inbox, Tarefas, Agenda, Notas, Contatos, Projetos, Busca, Assistente, Ajustes. |
-| `api` | FastAPI: autenticação, dados, ingestão, análise, MCP. Roda com 1 processo (ADR-007). |
-| `migrate` | Aplica as migrações Alembic antes da API subir. |
-| `worker`, `beat`, `dispatcher` | Fila durável (outbox), lembretes, resumos, notificações e retenção. |
-| `postgres`, `redis` | Banco (fonte de verdade) e broker, ambos em rede interna. |
-| `wa-collector` *(perfil `whatsapp`)* | Coletor experimental e não oficial, só leitura, opt-in (ADR-002). |
-| `transcriber` *(perfil `audio`)* | Transcrição local de áudios autorizados (faster-whisper, offline). |
-| `embedder` *(perfil `semantic`)* | Busca por significado com modelo local pequeno (fastembed, offline; ADR-008). |
+| 🧠 **Linked memory, Obsidian-style** | Notes with `[[wikilinks]]`, backlinks, typed relations (*supports*, *contradicts*, *depends on*), and an interactive graph. One click exports an Obsidian vault (Markdown and YAML frontmatter). |
+| ✍️ **The AI takes notes, you stay in charge** | The assistant and an external agent (Grok via MCP) can `remember` things while they work. What they write lands as a **hypothesis** in a review queue. It is used as fact only after you confirm it. Replacements keep history instead of overwriting. |
+| 🔔 **Alerts with evidence** | Payments, deadlines, and promises are detected by deterministic **rules** (the default) or by an optional LLM with JSON-Schema output, a budget, and a circuit breaker. Every alert links back to the message that caused it. |
+| 🔎 **Hybrid search** | Full-text search fused (RRF) with optional semantic search from a small **local** multilingual model on CPU. Nothing leaves the server, and the vectors are encrypted at rest. |
+| 🗓️ **Everyday tools** | Tasks (checklists, recurrence), calendar, notes, projects, contacts, a reminder scheduler with quiet hours, a daily briefing, and Web Push. |
+| 🤖 **Assistant with guardrails** | The chat proposes actions and executes them **only after confirmation**. Retrieved third-party text is always treated as data, never as instructions. |
+| 🔐 **Privacy by design** | Per-field AES-256-GCM encryption, consent per contact, tombstoned deletion, configurable retention, audit log, encrypted backups with verified restore, CSRF, re-authentication for sensitive actions. |
 
-## Pré-requisitos
-- Docker Engine 24+ com Docker Compose v2 (no Windows ou macOS, Docker Desktop).
-- Para rodar com HTTPS na internet: um domínio apontando para o servidor e as portas 80/443 liberadas.
-- Para desenvolver: [uv](https://docs.astral.sh/uv/) 0.13+ e Node 22. `make` é opcional; no Windows há equivalentes em PowerShell.
-- Recursos: 2 vCPU e 4 GB de RAM bastam para o núcleo. Chromium (coletor) e transcrição pedem mais (veja [docs/PILOTO.md](docs/PILOTO.md)).
+## Architecture
 
-## Começar (uso local)
-Linux/macOS:
-```bash
-make setup          # cria .env com segredos fortes (nunca sobrescreve)
-make up             # build, migrações e serviços (espera ficar saudável)
-make create-owner   # cria o titular (senha pedida no terminal)
+```mermaid
+flowchart LR
+  subgraph Clients
+    PWA["PWA<br/>(iPhone / desktop)"]
+    MCPC["AI agent via MCP<br/>(read / write tokens)"]
+    COL["wa-collector<br/>opt-in, read-only"]
+  end
+  PWA -->|HTTPS| CADDY[Caddy]
+  MCPC -->|/mcp| CADDY
+  CADDY --> WEB[Next.js]
+  CADDY --> API
+  COL -->|HMAC + nonce| API
+  subgraph API["FastAPI (same services for UI, chat and MCP)"]
+    ING[Ingestion + outbox]
+    CHAT[Chat & tools]
+    MEM[Memory notes & graph]
+    SRCH[Hybrid search]
+  end
+  API --> PG[("PostgreSQL 17<br/>source of truth<br/>encrypted fields")]
+  PG --> DISP[Dispatcher] --> REDIS[(Redis)] --> WORK[Celery workers<br/>rules or LLM]
+  WORK --> PG
+  BEAT[Beat: reminders,<br/>digests, indexing] --> EMB[Local embedder<br/>MiniLM, CPU]
+  WORK -.optional.-> LLM[OpenAI-compatible LLM]
+  MEM -.-> VAULT[Obsidian vault .zip]
 ```
-Windows (PowerShell):
+
+Two Excalidraw boards live in [`docs/`](docs/). Open them at [excalidraw.com](https://excalidraw.com) (*Open*) or in the VS Code extension.
+- [`apresentacao-junin.excalidraw`](docs/apresentacao-junin.excalidraw): a presentation with a simple overview and a technical deep dive, including the memory lifecycle.
+- [`fluxo-junin.excalidraw`](docs/fluxo-junin.excalidraw): the end-to-end system flow.
+
+### Design decisions worth a look
+- **The transactional outbox.** A message and its processing event are committed together. A dispatcher publishes to Celery, and workers are idempotent. Redis is only a broker, never the source of truth.
+- **The memory model.** It is inspired by [RecallVault](https://github.com/gut0to/RecallVault).
+  - Each note records its origin: `user`, `assistant`, `mcp`, or `rules`.
+  - What the AI writes is `inferred` until the owner confirms it. `rejected` notes are never recalled or exported. `supersedes_id` retires an old note on confirmation, without deleting it.
+  - Wikilinks are resolved at read time, and a dangling link is shown as *not written yet*.
+- **No vendor lock-in for AI.** Rules mode is complete on its own. The LLM, the semantic search provider, and the AI agent are all optional, and their real status is shown in Settings.
+  - I benchmarked local embedding models on 20 pt-BR queries. MiniLM, mpnet, and e5-large all scored 16/20 top-1. The small model is 4× to 18× faster, so it is the default.
+- **Honest capabilities.** There is no fake data in production, and fixture mode is refused when `APP_ENV=production`. The API also refuses to boot with weak secrets or a non-HTTPS URL.
+
+## Services
+
+| Service | Role |
+|---|---|
+| `caddy` | The only exposed port. Automatic HTTPS. Blocks `/internal`. |
+| `web` | Next.js PWA: Today, Inbox, Tasks, Calendar, Notes, **Memory**, Contacts, Projects, Search, Assistant, Settings. |
+| `api` | FastAPI: auth, data, ingestion, analysis, chat, MCP server. |
+| `migrate` | Alembic migrations before the API starts. |
+| `worker` · `beat` · `dispatcher` | Durable queue, reminders, digests, notifications, retention, semantic indexing. |
+| `postgres` · `redis` | Database and broker, on the internal network only. |
+| `embedder` *(profile `semantic`)* | Local multilingual embeddings (fastembed / ONNX, offline). |
+| `transcriber` *(profile `audio`)* | Local audio transcription (faster-whisper, offline). |
+| `wa-collector` *(profile `whatsapp`)* | **Experimental and unofficial.** Read-only and opt-in, off by default. It may violate WhatsApp's terms, so use a test account. The safe path is to import exported chats. |
+
+## Quick start
+
+Requirements: Docker with Compose v2.
+
+```bash
+make setup          # writes .env with strong random secrets (never overwrites)
+make up             # build, migrate, start, wait until healthy
+make create-owner   # create the single owner account
+make seed-demo      # optional: fictitious demo data (non-production only)
+```
+
+On Windows (PowerShell):
+
 ```powershell
 powershell -ExecutionPolicy Bypass -File scripts\setup.ps1
 docker compose up -d --build --wait
 docker compose exec api junin create-owner
 ```
-Abra http://localhost:8080 e entre com o titular. O onboarding pede o consentimento e mostra a situação de cada integração.
 
-Para ver o app com dados fictícios (só fora de produção): `make seed-demo` ou `docker compose exec api junin seed-demo --yes`.
+Open <http://localhost:8080>. For a real domain, run `make setup DOMAIN=your.domain`. Caddy fetches the certificate automatically.
 
-> Guarde `DATA_ENCRYPTION_KEY` e `BACKUP_ENCRYPTION_KEY` do `.env` **fora do servidor**. Sem elas, os dados cifrados e os backups não podem ser lidos.
+> Keep `DATA_ENCRYPTION_KEY` and `BACKUP_ENCRYPTION_KEY` **off the server**. Without them, the encrypted data and the backups cannot be read.
 
-## Produção / piloto com domínio
-```bash
-make setup DOMAIN=junin.seudominio.com.br    # ou: scripts\setup.ps1 -Domain junin.seudominio.com.br
-make up
-make create-owner
-```
-O setup coloca `APP_ENV=production`, `APP_BASE_URL=https://…` e publica as portas 80/443. O Caddy obtém o certificado sozinho. A API se recusa a subir em produção com segredos fracos, URL sem HTTPS ou modo fixture.
+### Optional integrations (all off by default)
 
-## O que funciona sem nenhuma integração
-Tarefas (listas, checklist, recorrência), agenda interna, notas, projetos, contatos, busca, importação de CSV (migração do Mindlist) e de conversas exportadas do WhatsApp. Também a inbox de alertas por **regras** (sem IA), resumos e lembretes no app, além do assistente com confirmação antes de qualquer ação. O status de cada integração aparece em **Ajustes › Integrações**.
-
-## Memória (estilo Obsidian)
-Em **Memória**, o Junin guarda notas ligadas: título, texto com `[[links]]` para outras memórias, tipo (fato, decisão, preferência, lição, pessoa, compromisso), tags e relações com tipo (apoia, contradiz, depende de, relacionada a). Há backlinks, histórico de substituições e um grafo.
-- **Você escreve:** pelo botão "Nova memória" ou no assistente: `lembre que a Ana prefere reuniões de manhã`. Pergunte `o que você sabe sobre Ana?`.
-- **A IA escreve:** com LLM ligado, o assistente anota sozinho o que aprende. O Grok Bot anota pelo MCP com um token de escrita. Isso entra como **hipótese** em "A revisar" e só vale depois que você confirmar.
-- **Obsidian:** "Exportar para Obsidian" gera um zip com um vault (`Junin/Memórias/*.md` com frontmatter e `[[links]]`). Descompacte e abra a pasta no Obsidian. Veja o [ADR-009](docs/adr/ADR-009-memoria-em-notas.md).
-
-## Integrações opcionais
-Todas ficam desligadas até você ligar. Depois de editar o `.env`, rode `make up` (ou `docker compose up -d --wait`).
-
-| Integração | Como ligar |
+| Feature | Enable with |
 |---|---|
-| **IA (LLM)** | `AI_MODE=provider`, `LLM_BASE_URL` (HTTPS), `LLM_MODEL`, `LLM_API_KEY`, `LLM_ALLOWED_HOSTS` e limites `AI_*`. Sem chave, o sistema continua usando regras. Gemini via endpoint compatível: `LLM_BASE_URL=https://generativelanguage.googleapis.com/v1beta/openai` e `LLM_ALLOWED_HOSTS=generativelanguage.googleapis.com` (não testado com chave real; mesmo alerta de privacidade do plano gratuito). |
-| **Importar conversas do WhatsApp** | `WA_MODE=import`. No celular, exporte a conversa ("sem mídia") e envie em **Ajustes › Importar**. Só contatos autorizados são analisados. |
-| **Coletor WhatsApp Web** (experimental) | Leia o [ADR-002](docs/adr/ADR-002-integracao-whatsapp-e-riscos.md): não é oficial, pode violar os termos e a conta pode ser restringida. Use conta de teste. Configure `WA_MODE=web` e `COMPOSE_PROFILES=whatsapp`, rode `make up` e depois, em **Ajustes › Integrações**, confirme os riscos e leia o QR no celular. Autorize contato por contato. |
-| **Áudio** | Adicione `audio` em `COMPOSE_PROFILES`, `TRANSCRIBER_URL=http://transcriber:8010` e `WA_AUDIO_ENABLED=true`, e dê opt-in por contato. O modelo (`WHISPER_MODEL`, padrão `small`) é baixado uma vez. |
-| **Busca por significado** | **Local (recomendado, grátis, nada sai do servidor):** adicione `semantic` em `COMPOSE_PROFILES`, `EMBEDDINGS_MODE=local`, `EMBEDDINGS_URL=http://embedder:8020/v1` e `EMBEDDINGS_MODEL=sentence-transformers/paraphrase-multilingual-MiniLM-L12-v2` (para o modelo maior, ponha `…mpnet-base-v2` nas duas variáveis `EMBEDDINGS_LOCAL_MODEL` e `EMBEDDINGS_MODEL`; ganho pequeno, 4× mais lento, veja ADR-008). **Gemini (externo):** `EMBEDDINGS_MODE=provider`, `EMBEDDINGS_URL=https://generativelanguage.googleapis.com/v1beta/openai`, `EMBEDDINGS_MODEL=gemini-embedding-001`, `EMBEDDINGS_DIMENSIONS=768` e `EMBEDDINGS_API_KEY`. Atenção: no plano gratuito do Gemini o conteúdo enviado pode ser usado pelo Google (confira os termos). Veja ADR-008. |
-| **Notificações push** | Exige HTTPS. Gere as chaves com `docker compose run --rm api junin gen-vapid`, preencha `VAPID_*`, `VAPID_SUBJECT=mailto:…` e `WEB_PUSH_ENABLED=true`, e ative em **Ajustes › Notificações**. |
-| **Grok Bot (MCP)** | `MCP_ENABLED=true`. Em **Ajustes › Integrações**, gere um token (leitura ou escrita) e cadastre no Grok Bot a URL `https://SEU-DOMINIO/mcp` com `Authorization: Bearer <token>`. Ferramentas de memória: `recall_memories` e `memory_graph` (leitura), `remember` e `link_memories` (exigem token de escrita; criam hipóteses). Webhook de rotina: `GROK_WEBHOOK_*` (envia só IDs). |
+| LLM analysis and chat | `AI_MODE=provider`, `LLM_BASE_URL`, `LLM_MODEL`, `LLM_API_KEY`, `LLM_ALLOWED_HOSTS` (any OpenAI-compatible API) |
+| Semantic search (local) | `COMPOSE_PROFILES=semantic`, `EMBEDDINGS_MODE=local`, `EMBEDDINGS_URL=http://embedder:8020/v1` |
+| AI agent via MCP | `MCP_ENABLED=true`, then create a read or write token in Settings. Memory tools: `recall_memories`, `memory_graph`, `remember`, `link_memories` |
+| Web Push | HTTPS, plus `junin gen-vapid` and `WEB_PUSH_ENABLED=true` |
+| Audio transcription | `COMPOSE_PROFILES=audio`, `WA_AUDIO_ENABLED=true` |
 
-## Usar no iPhone e no computador
-**iPhone/iPad (iOS 16.4+)**
-1. Abra `https://SEU-DOMINIO` no **Safari**.
-2. Toque em Compartilhar › **Adicionar à Tela de Início**.
-3. Abra o Junin pelo ícone. No iOS, notificações só funcionam com o app instalado assim.
-4. Em **Ajustes › Notificações**, toque em ativar e permita.
+See [`.env.example`](.env.example) for every setting.
 
-Sem HTTPS (uso local por IP), o app funciona, mas sem push.
+## Development
 
-**Android:** no Chrome, menu › **Instalar app**.
-
-**Computador:** no Chrome ou Edge, ícone de instalar na barra de endereço (ou use como site). No Safari do macOS, Arquivo › Adicionar ao Dock.
-
-O app mostra um aviso honesto quando está offline e não salva nada até a conexão voltar.
-
-## Comandos
-| Ação | Make | Equivalente (Windows/sem make) |
-|---|---|---|
-| Gerar `.env` | `make setup [DOMAIN=…]` | `scripts\setup.ps1 [-Domain …]` |
-| Subir/atualizar | `make up` | `docker compose up -d --build --wait` |
-| Estado | `make status` | `docker compose ps` |
-| Logs (sem conteúdo privado) | `make logs [SERVICE=api]` | `docker compose logs --tail=200 -f api` |
-| Criar titular | `make create-owner` | `docker compose exec api junin create-owner` |
-| Redefinir senha | — | `docker compose exec api junin reset-password --email …` |
-| Dados fictícios | `make seed-demo` | `docker compose exec api junin seed-demo --yes` |
-| Backup cifrado | `make backup` | `docker compose exec -T api junin backup` |
-| Listar backups | `make backups` | `docker compose exec -T api ls -l /backups` |
-| Copiar backup para fora | — | `docker compose cp api:/backups/<arquivo> .` (copie também o `.manifest.json`) |
-| Restaurar | `make restore FILE=…` | `scripts\restore.ps1 <arquivo>` |
-| Parar (dados preservados) | `make down` | `docker compose down` |
-| Verificações | `make check` | `sh scripts/check.sh` (Git Bash) |
-| E2E | `make e2e` | `sh scripts/e2e.sh` |
-
-## Portas e URLs
-- App: `http://localhost:8080` (local) ou `https://SEU-DOMINIO`.
-- API: mesma origem, em `/api/v1`. Saúde em `/health/live` e `/health/ready`. MCP em `/mcp`.
-- A documentação interativa da API (`/api/docs`) só existe fora de produção. O contrato OpenAPI fica em [apps/web/openapi.json](apps/web/openapi.json).
-- Postgres, Redis, coletor e transcritor **não** têm porta publicada.
-
-## Desenvolvimento
 ```bash
-make test-deps                           # Postgres/Redis de teste em 127.0.0.1:55432/56379
+make test-deps                           # Postgres/Redis for tests on 127.0.0.1:55432/56379
 cd apps/api && uv sync && uv run pytest  # API
-cd apps/web && npm ci && npm test        # Web (unit)
-make check                               # tudo: lint, tipos, testes e builds
-make e2e                                 # Playwright (mobile + desktop) contra API real
-make backup-test                         # suíte da API dentro da imagem (backup/restore com pg_dump 17)
+cd apps/web && npm ci && npm test        # web unit tests
+make check                               # lint, types, tests and builds for every app
+sh scripts/e2e.sh                         # Playwright (mobile + desktop) against the real API
 ```
-Rodar a interface contra uma API local: `JUNIN_DEV_API_ORIGIN=http://127.0.0.1:8000 npm run dev` em `apps/web`, com `uv run junin serve` em `apps/api` (variáveis como em `.env.example`, `APP_ENV=development`).
 
-Estrutura:
-- `apps/api` (FastAPI, migrações em `migrations/`);
-- `apps/web` (Next.js, E2E em `e2e/`);
-- `apps/wa-collector`;
-- `apps/transcriber`;
-- `contracts/` (JSON Schema);
-- `prompts/`;
-- `fixtures/` (dados fictícios);
-- `infra/`;
-- `scripts/`;
-- `docs/`.
+```
+apps/api           FastAPI, SQLAlchemy 2, Alembic, Celery
+apps/web           Next.js PWA, TanStack Query, Tailwind, Playwright
+apps/embedder      local embeddings service (OpenAI-compatible /v1/embeddings)
+apps/transcriber   local speech-to-text service
+apps/wa-collector  experimental opt-in collector (TypeScript)
+contracts/         JSON Schemas for envelopes, analysis and webhooks
+prompts/           versioned LLM prompts
+fixtures/          fictitious test data only
+infra/ scripts/    Caddy, test init, setup/backup/restore/check scripts
+```
 
-## Problemas comuns
-- **`POSTGRES_PASSWORD` obrigatório:** falta `.env`. Rode `make setup`.
-- **A API não sobe em produção:** veja `docker compose logs api`. A mensagem diz qual segredo ou URL está inválido.
-- **Push não aparece no iPhone:** o app precisa estar instalado na Tela de Início, com HTTPS e permissão concedida.
-- **Coletor desconectado:** veja [docs/RUNBOOK.md](docs/RUNBOOK.md). Nunca tente contornar restrição da conta.
-- **Porta 8080 ocupada:** mude `HTTP_BIND` no `.env`.
+### Quality gates
 
-## Licença
-O proprietário ainda não definiu a licença do projeto (todos os direitos reservados até decisão). As dependências de terceiros e suas licenças estão em [THIRD_PARTY_LICENSES.md](THIRD_PARTY_LICENSES.md).
+ruff, mypy, ESLint (zero warnings), and `tsc` run across all apps. At rc.3:
+- **API:** 156 tests against a real PostgreSQL database.
+- **Web:** 22 unit tests, plus 28 Playwright E2E tests on mobile and desktop against a production build and a real API, including a guard against horizontal overflow on mobile.
+- **Other services:** 40 collector tests, 6 transcriber tests and 6 embedder tests.
+- **Security:** secrets are scanned with gitleaks.
+
+Integrations that need real accounts have not been validated yet: a real WhatsApp account, push on an iPhone, live LLM keys, and a public domain.
+
+## License
+
+No license has been chosen yet, so all rights are reserved by the author. Third-party licenses are listed in [THIRD_PARTY_LICENSES.md](THIRD_PARTY_LICENSES.md).

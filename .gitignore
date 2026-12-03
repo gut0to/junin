@@ -63,3 +63,12 @@ Thumbs.db
 
 # artefatos dos testes da API (JUNIN_TEST_TMP)
 apps/api/tests/.tmp/
+
+# Internal planning/ops docs (pt-BR): kept locally, not published
+CLAUDE.md
+PROMPT-CLAUDE.md
+LEIA-PRIMEIRO.md
+PROGRESS.md
+CHANGELOG.md
+docs/**/*.md
+apps/web/AGENTS.md
