@@ -1,0 +1,14 @@
+# Secret scanning: default gitleaks rules. The only allowlisted paths hold deliberately fictitious
+# test values (e.g. "e2e-csrf-secret-ficticio-0123456789abcdef"); real secrets live only in .env.
+[extend]
+useDefault = true
+
+[allowlist]
+description = "Fictitious credentials used only by automated tests"
+paths = [
+  '''^apps/api/tests/''',
+  '''^apps/web/playwright\.config\.ts$''',
+  '''^apps/web/e2e/''',
+  '''^apps/wa-collector/test/''',
+  '''^apps/transcriber/tests/''',
+]

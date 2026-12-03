@@ -1,0 +1,139 @@
+# Continuous integration. Mirrors `make check`, `make e2e` and `make backup-test`.
+# No deploy, no publishing, no secrets required: every credential used here is a fictitious test value.
+name: ci
+
+on:
+  push:
+  pull_request:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+env:
+  UV_VERSION: "0.13.7"
+  NODE_VERSION: "22.21.1"
+
+jobs:
+  secrets:
+    name: Varredura de segredos (gitleaks)
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@08eba0b27e820071cde6df949e0beb9ba4906955 # v4.3.0
+        with: { fetch-depth: 0 }
+      - name: gitleaks (histórico completo)
+        run: docker run --rm -v "$PWD:/repo" ghcr.io/gitleaks/gitleaks:v8.28.0 git /repo --config /repo/.gitleaks.toml --redact --no-banner
+
+  api:
+    name: API (ruff, mypy, pytest)
+    runs-on: ubuntu-24.04
+    services:
+      testdb:
+        image: postgres:17.6-alpine
+        env: { POSTGRES_USER: junin, POSTGRES_PASSWORD: junin_test_pw, POSTGRES_DB: junin_test }
+        ports: ["55432:5432"]
+        options: --health-cmd "pg_isready -U junin" --health-interval 2s --health-retries 30
+      testredis:
+        image: redis:7.4-alpine
+        ports: ["56379:6379"]
+        options: --health-cmd "redis-cli ping" --health-interval 2s --health-retries 30
+    defaults: { run: { working-directory: apps/api } }
+    steps:
+      - uses: actions/checkout@08eba0b27e820071cde6df949e0beb9ba4906955 # v4.3.0
+      - uses: astral-sh/setup-uv@d0cc045d04ccac9d8b7881df0226f9e82c39688e # v6.8.0
+        with: { version: "${{ env.UV_VERSION }}" }
+      - run: uv sync --frozen
+      - run: uv run ruff check .
+      - run: uv run ruff format --check .
+      - run: uv run mypy src tests
+      # The backup/restore roundtrip needs pg_dump 17; it runs inside the API image in `api-image`.
+      - run: uv run pytest -q -rs
+
+  api-image:
+    name: Imagem da API + backup/restore (pg_dump 17)
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@08eba0b27e820071cde6df949e0beb9ba4906955 # v4.3.0
+      - run: docker compose -f compose.test.yml up -d --wait
+      - run: sh scripts/backup-test.sh
+      - if: always()
+        run: docker compose -f compose.test.yml down
+
+  transcriber:
+    name: Transcritor (ruff, mypy, pytest)
+    runs-on: ubuntu-24.04
+    defaults: { run: { working-directory: apps/transcriber } }
+    steps:
+      - uses: actions/checkout@08eba0b27e820071cde6df949e0beb9ba4906955 # v4.3.0
+      - uses: astral-sh/setup-uv@d0cc045d04ccac9d8b7881df0226f9e82c39688e # v6.8.0
+        with: { version: "${{ env.UV_VERSION }}" }
+      - run: uv sync --frozen
+      - run: uv run ruff check .
+      - run: uv run ruff format --check .
+      - run: uv run mypy src tests
+      - run: uv run pytest -q
+
+  web:
+    name: Web (lint, typecheck, unit, build)
+    runs-on: ubuntu-24.04
+    defaults: { run: { working-directory: apps/web } }
+    steps:
+      - uses: actions/checkout@08eba0b27e820071cde6df949e0beb9ba4906955 # v4.3.0
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4.4.0
+        with: { node-version: "${{ env.NODE_VERSION }}", cache: npm, cache-dependency-path: apps/web/package-lock.json }
+      - run: npm ci --no-audit --no-fund
+      - run: npm run lint -- --max-warnings 0
+      - run: npm run typecheck
+      - run: npm test
+      - run: npm run build
+
+  wa-collector:
+    name: Coletor WhatsApp (lint, typecheck, unit, build)
+    runs-on: ubuntu-24.04
+    defaults: { run: { working-directory: apps/wa-collector } }
+    env: { PUPPETEER_SKIP_DOWNLOAD: "1" }
+    steps:
+      - uses: actions/checkout@08eba0b27e820071cde6df949e0beb9ba4906955 # v4.3.0
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4.4.0
+        with: { node-version: "${{ env.NODE_VERSION }}", cache: npm, cache-dependency-path: apps/wa-collector/package-lock.json }
+      - run: npm ci --no-audit --no-fund
+      - run: npm run lint
+      - run: npm run typecheck
+      - run: npm test
+      - run: npm run build
+
+  e2e:
+    name: E2E (Playwright, mobile + desktop)
+    runs-on: ubuntu-24.04
+    needs: [api, web]
+    steps:
+      - uses: actions/checkout@08eba0b27e820071cde6df949e0beb9ba4906955 # v4.3.0
+      - uses: astral-sh/setup-uv@d0cc045d04ccac9d8b7881df0226f9e82c39688e # v6.8.0
+        with: { version: "${{ env.UV_VERSION }}" }
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4.4.0
+        with: { node-version: "${{ env.NODE_VERSION }}", cache: npm, cache-dependency-path: apps/web/package-lock.json }
+      - run: (cd apps/api && uv sync --frozen)
+      - run: docker compose -f compose.test.yml up -d --wait
+      - working-directory: apps/web
+        run: |
+          npm ci --no-audit --no-fund
+          npx playwright install --with-deps chromium
+          npx playwright test
+      - if: failure()
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
+        with:
+          name: playwright-report
+          path: apps/web/playwright-report
+          retention-days: 7
+
+  compose:
+    name: Docker Compose (config + build de todas as imagens)
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@08eba0b27e820071cde6df949e0beb9ba4906955 # v4.3.0
+      - run: cp .env.example .env && sed -i 's/^POSTGRES_PASSWORD=$/POSTGRES_PASSWORD=ci-ficticio/' .env
+      - run: docker compose config --quiet
+      - run: COMPOSE_PROFILES=whatsapp,audio docker compose build
