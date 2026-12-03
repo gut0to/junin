@@ -1,0 +1,31 @@
+# Junin reverse proxy: the only service with published ports.
+# SITE_ADDRESS examples: "http://localhost" (local), "junin.example.com" (automatic HTTPS).
+{
+	admin off
+	{$CADDY_GLOBAL_OPTIONS}
+}
+
+{$SITE_ADDRESS:http://localhost} {
+	encode zstd gzip
+
+	# Collector/ingest routes exist only on the private network.
+	@internal path /internal /internal/*
+	handle @internal {
+		respond 404
+	}
+
+	@api path /api/* /mcp /mcp/* /health/*
+	handle @api {
+		reverse_proxy api:8000
+	}
+
+	handle {
+		reverse_proxy web:3000
+	}
+
+	header {
+		Strict-Transport-Security "max-age=31536000"
+		-Server
+	}
+	# No access log: URLs may carry search terms.
+}

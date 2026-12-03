@@ -1,0 +1,19 @@
+# Build context for the API image is the repo root (it needs contracts/ and prompts/).
+**/node_modules
+**/.venv
+**/.next
+**/.next-e2e
+**/dist
+**/test-results
+**/playwright-report
+**/__pycache__
+**/.mypy_cache
+**/.ruff_cache
+**/.pytest_cache
+**/.coverage
+.git
+.env
+.env.*
+!.env.example
+backups
+docs

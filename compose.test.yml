@@ -1,0 +1,30 @@
+# Isolated test dependencies for `make check` and `make e2e`, bound to localhost only.
+# Databases: junin_test (pytest) and junin_e2e (Playwright), both created on first start.
+name: junin-test
+
+services:
+  testdb:
+    image: postgres:17.6-alpine
+    environment:
+      POSTGRES_USER: junin
+      POSTGRES_PASSWORD: junin_test_pw
+      POSTGRES_DB: junin_test
+    ports: ["127.0.0.1:55432:5432"]
+    command: ["postgres", "-c", "fsync=off", "-c", "synchronous_commit=off", "-c", "full_page_writes=off"]
+    volumes:
+      - ./infra/test/init-e2e.sql:/docker-entrypoint-initdb.d/10-e2e.sql:ro
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U junin -d junin_test"]
+      interval: 2s
+      timeout: 3s
+      retries: 30
+
+  testredis:
+    image: redis:7.4-alpine
+    command: ["redis-server", "--save", "", "--appendonly", "no"]
+    ports: ["127.0.0.1:56379:6379"]
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 2s
+      timeout: 3s
+      retries: 30
