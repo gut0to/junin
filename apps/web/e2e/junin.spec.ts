@@ -1,6 +1,6 @@
 import path from "node:path";
 
-import { type Page, expect, test } from "@playwright/test";
+import { type Cookie, type Page, expect, test } from "@playwright/test";
 
 import { E2E_EMAIL, E2E_PASSWORD } from "../playwright.config";
 
@@ -59,9 +59,26 @@ async function expectNoHorizontalOverflow(page: Page) {
   expect(offenders).toEqual([]);
 }
 
+/**
+ * One real login per project, then the session cookies are reused: logging in before every
+ * test would trip the server's login rate limit (10/min per IP), which must stay in place.
+ */
+const sessions = new Map<string, Cookie[]>();
+
+async function signIn(page: Page, project: string) {
+  const cookies = sessions.get(project);
+  if (cookies) {
+    await page.context().addCookies(cookies);
+    await page.goto("/");
+    if (!new URL(page.url()).pathname.startsWith("/login")) return;
+  }
+  await login(page);
+  sessions.set(project, await page.context().cookies());
+}
+
 test.describe("signed in", () => {
-  test.beforeEach(async ({ page }) => {
-    await login(page);
+  test.beforeEach(async ({ page }, testInfo) => {
+    await signIn(page, testInfo.project.name);
   });
 
   test.afterEach(async ({ page }, info) => {
@@ -171,7 +188,7 @@ test.describe("signed in", () => {
     await page.goto("/search");
     await page.getByLabel("Termo de busca").fill("parcela");
     await expect(page.getByText("Mensagem").first()).toBeVisible();
-    await expect(page.getByText(/busca semântica não habilitada/)).toBeVisible();
+    await expect(page.getByText(/busca por significado não habilitada/)).toBeVisible();
   });
 
   test("assistant proposes and only acts after confirmation", async ({ page }) => {
