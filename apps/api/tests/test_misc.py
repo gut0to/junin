@@ -31,8 +31,10 @@ def run_cli(args: list[str], monkeypatch: pytest.MonkeyPatch, capsys: pytest.Cap
 
 
 def test_cli_owner_lifecycle_and_seed(app: Any, monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]) -> None:
+    assert run_cli(["has-owner"], monkeypatch, capsys)[0] == 3
     code, out, _ = run_cli(["create-owner", "--email", "cli@example.com", "--name", "CLI"], monkeypatch, capsys, PASSWORD + "\n")
     assert code == 0 and "Titular criado" in out
+    assert run_cli(["has-owner"], monkeypatch, capsys)[0] == 0
     code, _, err = run_cli(["create-owner", "--email", "cli@example.com", "--name", "CLI"], monkeypatch, capsys, PASSWORD + "\n")
     assert code == 1 and "Já existe" in err
     code, _, err = run_cli(["seed-demo", "--email", "cli@example.com"], monkeypatch, capsys)

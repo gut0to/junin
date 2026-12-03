@@ -30,6 +30,8 @@ The interface is in Brazilian Portuguese (pt-BR). The code, APIs, and this READM
 |---|---|
 | 🧠 **Linked memory, Obsidian-style** | Notes with `[[wikilinks]]`, backlinks, typed relations (*supports*, *contradicts*, *depends on*), and an interactive graph. One click exports an Obsidian vault (Markdown and YAML frontmatter). |
 | ✍️ **The AI takes notes, you stay in charge** | The assistant and an external agent (Grok via MCP) can `remember` things while they work. What they write lands as a **hypothesis** in a review queue. It is used as fact only after you confirm it. Replacements keep history instead of overwriting. |
+| 📲 **WhatsApp that stays connected** | Link your own number once by QR from Settings, pick which direct chats to follow, and Junin keeps watching them. Groups are never read and nothing is ever sent. |
+| ⏰ **Tasks and reminders on their own** | When a followed chat says *you* must do something by a date, Junin can create the task and a reminder for you, and move them if the date changes. Anything you edit is left alone. |
 | 🔔 **Alerts with evidence** | Payments, deadlines, and promises are detected by deterministic **rules** (the default) or by an optional LLM with JSON-Schema output, a budget, and a circuit breaker. Every alert links back to the message that caused it. |
 | 🔎 **Hybrid search** | Full-text search fused (RRF) with optional semantic search from a small **local** multilingual model on CPU. Nothing leaves the server, and the vectors are encrypted at rest. |
 | 🗓️ **Everyday tools** | Tasks (checklists, recurrence), calendar, notes, projects, contacts, a reminder scheduler with quiet hours, a daily briefing, and Web Push. |
@@ -90,38 +92,52 @@ Two Excalidraw boards live in [`docs/`](docs/). Open them at [excalidraw.com](ht
 | `postgres` · `redis` | Database and broker, on the internal network only. |
 | `embedder` *(profile `semantic`)* | Local multilingual embeddings (fastembed / ONNX, offline). |
 | `transcriber` *(profile `audio`)* | Local audio transcription (faster-whisper, offline). |
-| `wa-collector` *(profile `whatsapp`)* | **Experimental and unofficial.** Read-only and opt-in, off by default. It may violate WhatsApp's terms, so use a test account. The safe path is to import exported chats. |
+| `wa-collector` | **Experimental and unofficial.** Idle until you click *Conectar WhatsApp* in Settings. Read-only, only the chats you pick, groups dropped. It may violate WhatsApp's terms, so use your own account at your own risk; importing exported chats is the safe path. |
 
 ## Quick start
 
-Requirements: Docker with Compose v2.
+Requirements: Docker with Compose v2 (on Windows, Docker Desktop running).
+
+**One command.** It writes `.env` with strong random secrets, builds and starts everything, asks you to create your login, and opens the browser. Running it again is safe.
+
+```bash
+sh install.sh                      # Linux / macOS (or: make install)
+```
+
+```powershell
+powershell -ExecutionPolicy Bypass -File install.ps1   # Windows, or double-click install.cmd
+```
+
+Then, inside the app, go to **Ajustes › Integrações** (Settings › Integrations):
+
+1. **Conectar WhatsApp**: read the QR with your phone, then pick the chats to follow.
+2. **Inteligência artificial** *(optional)*: choose Gemini, Grok, OpenAI or any OpenAI-compatible API, paste the key, click *Testar conexão*. Without a key, Junin uses its rules engine.
+3. **Automação**: turn automatic tasks and reminders, MCP and semantic search on or off.
+
+For a real domain, run `sh install.sh your.domain`. Caddy fetches the certificate automatically. `make seed-demo` adds fictitious demo data (non-production only).
+
+<details>
+<summary>Step by step instead</summary>
 
 ```bash
 make setup          # writes .env with strong random secrets (never overwrites)
 make up             # build, migrate, start, wait until healthy
 make create-owner   # create the single owner account
-make seed-demo      # optional: fictitious demo data (non-production only)
 ```
 
-On Windows (PowerShell):
-
-```powershell
-powershell -ExecutionPolicy Bypass -File scripts\setup.ps1
-docker compose up -d --build --wait
-docker compose exec api junin create-owner
-```
-
-Open <http://localhost:8080>. For a real domain, run `make setup DOMAIN=your.domain`. Caddy fetches the certificate automatically.
+</details>
 
 > Keep `DATA_ENCRYPTION_KEY` and `BACKUP_ENCRYPTION_KEY` **off the server**. Without them, the encrypted data and the backups cannot be read.
 
 ### Optional integrations (all off by default)
 
+WhatsApp, AI provider and key, MCP, semantic search and automatic actions are switched **from the Settings screen**; the server keeps those choices in the database (the key encrypted) and they win over `.env`. The variables below are the defaults, for unattended deploys.
+
 | Feature | Enable with |
 |---|---|
-| LLM analysis and chat | `AI_MODE=provider`, `LLM_BASE_URL`, `LLM_MODEL`, `LLM_API_KEY`, `LLM_ALLOWED_HOSTS` (any OpenAI-compatible API) |
+| LLM analysis and chat | Settings screen, or `AI_MODE=provider`, `LLM_BASE_URL`, `LLM_MODEL`, `LLM_API_KEY`, `LLM_ALLOWED_HOSTS` (any OpenAI-compatible API) |
 | Semantic search (local) | `COMPOSE_PROFILES=semantic`, `EMBEDDINGS_MODE=local`, `EMBEDDINGS_URL=http://embedder:8020/v1` |
-| AI agent via MCP | `MCP_ENABLED=true`, then create a read or write token in Settings. Memory tools: `recall_memories`, `memory_graph`, `remember`, `link_memories` |
+| AI agent via MCP | Settings screen or `MCP_ENABLED=true`, then create a read or write token in Settings. Memory tools: `recall_memories`, `memory_graph`, `remember`, `link_memories` |
 | Web Push | HTTPS, plus `junin gen-vapid` and `WEB_PUSH_ENABLED=true` |
 | Audio transcription | `COMPOSE_PROFILES=audio`, `WA_AUDIO_ENABLED=true` |
 

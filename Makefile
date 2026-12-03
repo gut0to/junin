@@ -4,10 +4,13 @@ COMPOSE ?= docker compose
 # Git Bash on Windows: keep container paths such as /backups untouched.
 export MSYS_NO_PATHCONV := 1
 
-.PHONY: help setup up down status logs create-owner seed-demo backup backups restore check e2e test-deps test-deps-down backup-test
+.PHONY: help install setup up down status logs create-owner seed-demo backup backups restore check e2e test-deps test-deps-down backup-test
 
 help: ## List the commands
 	@grep -E '^[a-z-]+:.*## ' $(MAKEFILE_LIST) | awk 'BEGIN{FS=":.*## "}{printf "  make %-15s %s\n", $$1, $$2}'
+
+install: ## Everything in one go: secrets, build, start, owner account. Production: make install DOMAIN=your.domain
+	sh install.sh $(DOMAIN)
 
 setup: ## Create .env with secrets (never overwrites). Production: make setup DOMAIN=your.domain
 	sh scripts/setup.sh $(DOMAIN)

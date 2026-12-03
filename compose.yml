@@ -1,5 +1,6 @@
 # Junin — production-like stack. Only Caddy publishes ports (localhost by default).
-# Optional profiles: `whatsapp` (wa-collector, needs WA_MODE=web) and `audio` (local transcription).
+# Optional profiles: `semantic` (local embedder) and `audio` (local transcription). The WhatsApp collector
+# is always present but idle until the owner connects it in Settings.
 name: junin
 
 x-hardening: &hardening
@@ -155,14 +156,15 @@ services:
     networks: [edge]
     deploy: { resources: { limits: { memory: 128m } } }
 
+  # Part of the default stack but idle: it only opens WhatsApp Web after the owner clicks
+  # "Conectar WhatsApp" in Settings (the API tells it what to do; WA_MODE in .env is the default).
   wa-collector:
     <<: *hardening
-    profiles: ["whatsapp"]
     image: junin-wa-collector:${JUNIN_VERSION:-0.1.0}
     build: { context: apps/wa-collector }
-    restart: on-failure:3
+    restart: unless-stopped
     environment:
-      WA_MODE: ${WA_MODE:-disabled}
+      WA_MODE: web
       WA_SERVICE_TOKEN: ${WA_SERVICE_TOKEN:-}
       WA_HMAC_KEY: ${WA_HMAC_KEY:-}
       API_INTERNAL_URL: http://api:8000

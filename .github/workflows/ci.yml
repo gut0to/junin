@@ -160,4 +160,4 @@ jobs:
       - uses: actions/checkout@08eba0b27e820071cde6df949e0beb9ba4906955 # v4.3.0
       - run: cp .env.example .env && sed -i 's/^POSTGRES_PASSWORD=$/POSTGRES_PASSWORD=ci-ficticio/' .env
       - run: docker compose config --quiet
-      - run: COMPOSE_PROFILES=whatsapp,audio docker compose build
+      - run: COMPOSE_PROFILES=semantic,audio docker compose build

@@ -1,6 +1,6 @@
 """Operational CLI: `junin <command>`.
 
-Commands: serve, migrate, create-owner, reset-password, seed-demo, dispatcher,
+Commands: serve, migrate, create-owner, has-owner, reset-password, seed-demo, dispatcher,
 check-config, gen-secrets, gen-vapid, backup, restore, eval-rules.
 Passwords are read interactively (getpass) or from stdin, never from argv.
 """
@@ -50,6 +50,17 @@ def cmd_create_owner(args: argparse.Namespace) -> int:
         return 1
     print("Titular criado. Faça login no aplicativo.")
     return 0
+
+
+def cmd_has_owner(_: argparse.Namespace) -> int:
+    """Exit 0 if an owner account exists, 3 if not (used by the installer)."""
+    from sqlalchemy import func, select
+
+    from junin.db import session_scope
+    from junin.models import User
+
+    with session_scope() as db:
+        return 0 if (db.scalar(select(func.count()).select_from(User)) or 0) > 0 else 3
 
 
 def cmd_reset_password(args: argparse.Namespace) -> int:
@@ -180,6 +191,7 @@ def main(argv: list[str] | None = None) -> int:
     c.add_argument("--name")
     c.add_argument("--timezone", default="America/Sao_Paulo")
     c.set_defaults(fn=cmd_create_owner)
+    sub.add_parser("has-owner").set_defaults(fn=cmd_has_owner)
     r = sub.add_parser("reset-password")
     r.add_argument("--email")
     r.set_defaults(fn=cmd_reset_password)
