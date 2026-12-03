@@ -16,7 +16,7 @@ from junin import errors
 from junin.api.deps import db_dep
 from junin.config import get_settings
 from junin.logging_setup import configure_logging
-from junin.modules import account, chat, contacts, events, imports, inbox, integrations, notes, projects, reminders, search, tasks
+from junin.modules import account, chat, contacts, events, imports, inbox, integrations, memory, notes, projects, reminders, search, tasks
 
 log = logging.getLogger("junin.api")
 
@@ -80,7 +80,7 @@ def create_app() -> FastAPI:
         return response
 
     api = APIRouter(prefix="/api/v1")
-    for module in (account, tasks, notes, projects, events, reminders, contacts, inbox, search, imports, integrations, chat):
+    for module in (account, tasks, notes, projects, events, reminders, contacts, inbox, memory, search, imports, integrations, chat):
         api.include_router(module.router)
     app.include_router(api)
     app.include_router(integrations.internal)

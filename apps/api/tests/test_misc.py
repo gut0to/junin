@@ -181,10 +181,10 @@ def test_inbox_filters_obligations_and_memory(owner: Api) -> None:
     assert r["event_id"]
     owner.ok("post", f"/alerts/{a['id']}/resolve")
     assert owner.post(f"/obligations/{a['obligation_id']}/confirm", json={"create": "task"}).status_code == 409
-    m = owner.ok("post", "/memory", 201, json={"fact": "Prefere contato por e-mail", "contact_id": c["id"]})
+    m = owner.ok("post", "/memory", 201, json={"title": "Canal preferido", "body": "Prefere contato por e-mail", "contact_id": c["id"], "kind": "preference"})
     assert m["status"] == "confirmed"
-    m = owner.ok("patch", f"/memory/{m['id']}", json={"version": m["version"], "fact": "Prefere contato pela manhã"})
-    assert [x["fact"] for x in owner.ok("get", f"/memory?contact_id={c['id']}")] == ["Prefere contato pela manhã"]
+    m = owner.ok("patch", f"/memory/{m['id']}", json={"version": m["version"], "body": "Prefere contato pela manhã"})
+    assert [x["body"] for x in owner.ok("get", f"/memory?contact_id={c['id']}")] == ["Prefere contato pela manhã"]
     owner.ok("delete", f"/memory/{m['id']}", 204)
     with session_scope() as db:
         assert db.scalars(select(Alert).where(Alert.id == a["id"])).one().state == "resolved"
@@ -203,7 +203,12 @@ def test_pagination_cursor_on_tasks(owner: Api) -> None:
 
 def test_health_endpoints(owner: Api) -> None:
     assert owner.client.get("/health/live").json() == {"status": "ok"}
+    from alembic.script import ScriptDirectory
+
+    from tests.conftest import _alembic_cfg
+
+    head = ScriptDirectory.from_config(_alembic_cfg()).get_current_head()
     ready = owner.client.get("/health/ready").json()
-    assert ready["status"] == "ok" and ready["checks"]["database"] == "ok" and ready["checks"]["migration"] == "0002"
+    assert ready["status"] == "ok" and ready["checks"]["database"] == "ok" and ready["checks"]["migration"] == head
     r = owner.client.get("/api/v1/tasks")
     assert r.headers["x-content-type-options"] == "nosniff" and r.headers["x-request-id"]

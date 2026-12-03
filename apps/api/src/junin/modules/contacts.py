@@ -298,7 +298,7 @@ def build_context(db: Session, ctx: Ctx, c: Contact, limit: int = 20) -> dict[st
         .where(ProjectContact.contact_id == c.id, Project.workspace_id == ws)
     ).all()
     memory = db.scalars(
-        select(MemoryFact).where(MemoryFact.workspace_id == ws, MemoryFact.contact_id == c.id, MemoryFact.status != "rejected").order_by(MemoryFact.observed_at.desc()).limit(limit)
+        select(MemoryFact).where(MemoryFact.workspace_id == ws, MemoryFact.contact_id == c.id, MemoryFact.status.in_(("confirmed", "inferred"))).order_by(MemoryFact.observed_at.desc()).limit(limit)
     ).all()
     return {
         "contact": to_out(db, c),
@@ -328,5 +328,5 @@ def build_context(db: Session, ctx: Ctx, c: Contact, limit: int = 20) -> dict[st
         ],
         "notes": [{"id": str(n.id), "title": n.title, "tags": n.tags} for n in notes],
         "projects": [{"id": str(p.id), "name": p.name, "status": p.status} for p in projects],
-        "memory": [{"id": str(f.id), "fact": f.fact, "status": f.status, "confidence": f.confidence} for f in memory],
+        "memory": [{"id": str(f.id), "title": f.title, "body": f.fact, "kind": f.kind, "status": f.status, "origin": f.origin, "confidence": f.confidence} for f in memory],
     }

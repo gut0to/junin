@@ -14,13 +14,13 @@ from sqlalchemy.orm import Session
 from junin.api.deps import ctx_dep, db_dep, encode_cursor
 from junin.errors import AppError, invalid
 from junin.intelligence.pipeline import mark_obligation
-from junin.models import Alert, CalendarEvent, Contact, Evidence, Feedback, MemoryFact, Message, Obligation, Task
+from junin.models import Alert, CalendarEvent, Contact, Evidence, Feedback, Message, Obligation, Task
 from junin.modules.events import EventIn, create_event
 from junin.modules.tasks import TaskIn, create_task
 from junin.security.crypto import decrypt
 from junin.services.audit import audit
 from junin.services.auth import Ctx
-from junin.services.common import check_version, get_owned, paginate
+from junin.services.common import get_owned, paginate
 from junin.timeutil import utcnow
 
 router = APIRouter(tags=["inbox"])
@@ -370,87 +370,6 @@ def resolve_obligation(obligation_id: uuid.UUID, db: Session = Depends(db_dep), 
     audit(db, ctx.workspace_id, ctx.actor, "obligation.resolved", "obligation", o.id)
     db.commit()
     return obligation_dict(o)
-
-
-# ---------------------------------------------------------------- memory
-
-
-class MemoryOut(BaseModel):
-    model_config = ConfigDict(from_attributes=True)
-    id: uuid.UUID
-    contact_id: uuid.UUID | None
-    project_id: uuid.UUID | None
-    fact: str
-    source_type: str
-    source_id: uuid.UUID | None
-    confidence: float
-    observed_at: datetime
-    expires_at: datetime | None
-    status: str
-    user_override: bool
-    version: int
-
-
-class MemoryIn(BaseModel):
-    fact: str = Field(min_length=1, max_length=1000)
-    contact_id: uuid.UUID | None = None
-    project_id: uuid.UUID | None = None
-
-
-class MemoryPatch(BaseModel):
-    version: int
-    fact: str | None = Field(None, min_length=1, max_length=1000)
-    status: Literal["confirmed", "rejected", "inferred"] | None = None
-
-
-@router.get("/memory", response_model=list[MemoryOut])
-def get_memory(contact_id: uuid.UUID | None = None, status: str | None = None, db: Session = Depends(db_dep), ctx: Ctx = Depends(ctx_dep)) -> list[MemoryOut]:
-    stmt = select(MemoryFact).where(MemoryFact.workspace_id == ctx.workspace_id)
-    if contact_id:
-        stmt = stmt.where(MemoryFact.contact_id == contact_id)
-    if status:
-        stmt = stmt.where(MemoryFact.status == status)
-    return [MemoryOut.model_validate(f) for f in db.scalars(stmt.order_by(MemoryFact.observed_at.desc()).limit(200))]
-
-
-@router.post("/memory", response_model=MemoryOut, status_code=201)
-def post_memory(body: MemoryIn, db: Session = Depends(db_dep), ctx: Ctx = Depends(ctx_dep)) -> MemoryOut:
-    if body.contact_id:
-        get_owned(db, Contact, body.contact_id, ctx.workspace_id, "Contato")
-    from junin.models import Project
-
-    if body.project_id:
-        get_owned(db, Project, body.project_id, ctx.workspace_id, "Projeto")
-    f = MemoryFact(
-        workspace_id=ctx.workspace_id, contact_id=body.contact_id, project_id=body.project_id, fact=body.fact.strip(), source_type="user", confidence=1.0, status="confirmed", user_override=True
-    )
-    db.add(f)
-    db.flush()
-    audit(db, ctx.workspace_id, ctx.actor, "memory.created", "memory", f.id)
-    db.commit()
-    return MemoryOut.model_validate(f)
-
-
-@router.patch("/memory/{fact_id}", response_model=MemoryOut)
-def patch_memory(fact_id: uuid.UUID, body: MemoryPatch, db: Session = Depends(db_dep), ctx: Ctx = Depends(ctx_dep)) -> MemoryOut:
-    f = get_owned(db, MemoryFact, fact_id, ctx.workspace_id, "Memória")
-    check_version(f, body.version)
-    if body.fact is not None:
-        f.fact = body.fact.strip()
-    if body.status is not None:
-        f.status = body.status
-    f.user_override = True
-    audit(db, ctx.workspace_id, ctx.actor, "memory.corrected", "memory", f.id)
-    db.commit()
-    return MemoryOut.model_validate(f)
-
-
-@router.delete("/memory/{fact_id}", status_code=204)
-def delete_memory(fact_id: uuid.UUID, db: Session = Depends(db_dep), ctx: Ctx = Depends(ctx_dep)) -> None:
-    f = get_owned(db, MemoryFact, fact_id, ctx.workspace_id, "Memória")
-    db.delete(f)
-    audit(db, ctx.workspace_id, ctx.actor, "memory.deleted", "memory", fact_id)
-    db.commit()
 
 
 _ = (CalendarEvent, encode_cursor)

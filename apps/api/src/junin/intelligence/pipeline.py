@@ -585,7 +585,11 @@ def _infer_memory(db: Session, contact: Contact, msgs: list[Message]) -> None:
         fact = MemoryFact(
             workspace_id=m.workspace_id,
             contact_id=contact.id,
+            title=f"Preferência de {contact.display_name}"[:200],
             fact=f"Preferência mencionada: {text[:200]}",
+            kind="preference",
+            origin="rules",
+            tags=["preferencia"],
             source_type="message",
             source_id=m.id,
             confidence=0.5,

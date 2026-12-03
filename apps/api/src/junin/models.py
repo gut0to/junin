@@ -685,23 +685,55 @@ class Alert(Base, WsEntity):
 
 
 class MemoryFact(Base, WsEntity):
+    """A memory note (Obsidian-like): titled Markdown body with [[wikilinks]], kind, tags,
+    provenance and status. Notes written by the assistant/MCP start as hypotheses
+    (status `inferred`) and only count as facts after the owner confirms them."""
+
     __tablename__ = "memory_facts"
     contact_id: Mapped[uuid.UUID | None] = mapped_column(UUID(as_uuid=True))
     project_id: Mapped[uuid.UUID | None] = mapped_column(UUID(as_uuid=True))
-    fact: Mapped[str] = mapped_column(Text)
-    source_type: Mapped[str] = mapped_column(String(20))  # message|note|user
+    title: Mapped[str] = mapped_column(String(200))
+    fact: Mapped[str] = mapped_column(Text)  # Markdown body
+    kind: Mapped[str] = mapped_column(String(20), default="fact")
+    tags: Mapped[list[str]] = mapped_column(ARRAY(Text), default=list)
+    origin: Mapped[str] = mapped_column(String(20), default="user")
+    source_type: Mapped[str] = mapped_column(String(20))  # message|note|user|chat|mcp
     source_id: Mapped[uuid.UUID | None] = mapped_column(UUID(as_uuid=True))
     confidence: Mapped[float] = mapped_column(Float, default=0.5)
     observed_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow)
     expires_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
     status: Mapped[str] = mapped_column(String(20), default="inferred")
     user_override: Mapped[bool] = mapped_column(Boolean, default=False)
+    supersedes_id: Mapped[uuid.UUID | None] = mapped_column(UUID(as_uuid=True))
     version: Mapped[int] = mapped_column(Integer, default=1)
     __table_args__ = (
         ws_unique("memory_facts"),
         ws_fk(["contact_id"], "contacts", "CASCADE"),
         ws_fk(["project_id"], "projects", "CASCADE"),
-        CheckConstraint("status in ('inferred','confirmed','rejected')", name="status"),
+        ws_fk(["supersedes_id"], "memory_facts", set_null("supersedes_id")),
+        Index("ix_memory_facts_ws_status", "workspace_id", "status"),
+        CheckConstraint("status in ('inferred','confirmed','rejected','superseded')", name="status"),
+        CheckConstraint("kind in ('fact','decision','preference','lesson','person','commitment')", name="kind"),
+        CheckConstraint("origin in ('user','assistant','mcp','rules','llm')", name="origin"),
+    )
+
+
+class MemoryLink(Base, WsEntity):
+    """Declared, typed relation between two memories (rendered as a wikilink in exports)."""
+
+    __tablename__ = "memory_links"
+    source_id: Mapped[uuid.UUID] = mapped_column(UUID(as_uuid=True))
+    target_id: Mapped[uuid.UUID] = mapped_column(UUID(as_uuid=True))
+    type: Mapped[str] = mapped_column(String(20))
+    rationale: Mapped[str | None] = mapped_column(String(300))
+    origin: Mapped[str] = mapped_column(String(20), default="user")
+    __table_args__ = (
+        ws_fk(["source_id"], "memory_facts", "CASCADE"),
+        ws_fk(["target_id"], "memory_facts", "CASCADE"),
+        UniqueConstraint("workspace_id", "source_id", "target_id", "type", name="uq_memory_links_edge"),
+        CheckConstraint("type in ('supports','contradicts','depends_on','related_to')", name="type"),
+        CheckConstraint("source_id <> target_id", name="no_self"),
+        CheckConstraint("origin in ('user','assistant','mcp','rules','llm')", name="origin"),
     )
 
 
