@@ -5027,6 +5027,74 @@
     }
    }
   },
+  "/api/v1/integrations/whatsapp/chats": {
+   "get": {
+    "tags": [
+     "integrations"
+    ],
+    "summary": "Wa Chats",
+    "description": "Recent direct chats to pick from. Asking for it is what makes the collector send the list.",
+    "operationId": "wa_chats_api_v1_integrations_whatsapp_chats_get",
+    "responses": {
+     "200": {
+      "description": "Successful Response",
+      "content": {
+       "application/json": {
+        "schema": {
+         "additionalProperties": true,
+         "type": "object",
+         "title": "Response Wa Chats Api V1 Integrations Whatsapp Chats Get"
+        }
+       }
+      }
+     }
+    }
+   }
+  },
+  "/api/v1/integrations/whatsapp/chats/monitor": {
+   "post": {
+    "tags": [
+     "integrations"
+    ],
+    "summary": "Wa Monitor",
+    "description": "Start monitoring a chat from the picker: creates (or reuses) the contact and allows it.",
+    "operationId": "wa_monitor_api_v1_integrations_whatsapp_chats_monitor_post",
+    "requestBody": {
+     "content": {
+      "application/json": {
+       "schema": {
+        "$ref": "#/components/schemas/MonitorIn"
+       }
+      }
+     },
+     "required": true
+    },
+    "responses": {
+     "200": {
+      "description": "Successful Response",
+      "content": {
+       "application/json": {
+        "schema": {
+         "additionalProperties": true,
+         "type": "object",
+         "title": "Response Wa Monitor Api V1 Integrations Whatsapp Chats Monitor Post"
+        }
+       }
+      }
+     },
+     "422": {
+      "description": "Validation Error",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      }
+     }
+    }
+   }
+  },
   "/api/v1/integrations/mcp/tokens": {
    "get": {
     "tags": [
@@ -5158,6 +5226,114 @@
          "type": "object",
          "additionalProperties": true,
          "title": "Response Retranscribe Api V1 Media  Media Id  Retranscribe Post"
+        }
+       }
+      }
+     },
+     "422": {
+      "description": "Validation Error",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      }
+     }
+    }
+   }
+  },
+  "/api/v1/settings/runtime": {
+   "get": {
+    "tags": [
+     "settings"
+    ],
+    "summary": "Get Runtime",
+    "operationId": "get_runtime_api_v1_settings_runtime_get",
+    "responses": {
+     "200": {
+      "description": "Successful Response",
+      "content": {
+       "application/json": {
+        "schema": {
+         "additionalProperties": true,
+         "type": "object",
+         "title": "Response Get Runtime Api V1 Settings Runtime Get"
+        }
+       }
+      }
+     }
+    }
+   },
+   "patch": {
+    "tags": [
+     "settings"
+    ],
+    "summary": "Patch Runtime",
+    "operationId": "patch_runtime_api_v1_settings_runtime_patch",
+    "requestBody": {
+     "content": {
+      "application/json": {
+       "schema": {
+        "$ref": "#/components/schemas/RuntimePatch"
+       }
+      }
+     },
+     "required": true
+    },
+    "responses": {
+     "200": {
+      "description": "Successful Response",
+      "content": {
+       "application/json": {
+        "schema": {
+         "additionalProperties": true,
+         "type": "object",
+         "title": "Response Patch Runtime Api V1 Settings Runtime Patch"
+        }
+       }
+      }
+     },
+     "422": {
+      "description": "Validation Error",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      }
+     }
+    }
+   }
+  },
+  "/api/v1/settings/runtime/test-ai": {
+   "post": {
+    "tags": [
+     "settings"
+    ],
+    "summary": "Test Ai",
+    "description": "Sends one fixed, data-free prompt to check address, model and key. Nothing is saved.",
+    "operationId": "test_ai_api_v1_settings_runtime_test_ai_post",
+    "requestBody": {
+     "content": {
+      "application/json": {
+       "schema": {
+        "$ref": "#/components/schemas/AiTestIn"
+       }
+      }
+     },
+     "required": true
+    },
+    "responses": {
+     "200": {
+      "description": "Successful Response",
+      "content": {
+       "application/json": {
+        "schema": {
+         "additionalProperties": true,
+         "type": "object",
+         "title": "Response Test Ai Api V1 Settings Runtime Test Ai Post"
         }
        }
       }
@@ -5499,6 +5675,62 @@
      "result"
     ],
     "title": "ActionOut"
+   },
+   "AiTestIn": {
+    "properties": {
+     "provider": {
+      "type": "string",
+      "enum": [
+       "rules",
+       "gemini",
+       "xai",
+       "openai",
+       "custom"
+      ],
+      "title": "Provider"
+     },
+     "base_url": {
+      "anyOf": [
+       {
+        "type": "string",
+        "maxLength": 300
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Base Url"
+     },
+     "model": {
+      "anyOf": [
+       {
+        "type": "string",
+        "maxLength": 120
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Model"
+     },
+     "api_key": {
+      "anyOf": [
+       {
+        "type": "string",
+        "maxLength": 400
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Api Key"
+     }
+    },
+    "type": "object",
+    "required": [
+     "provider"
+    ],
+    "title": "AiTestIn"
    },
    "AlertDetail": {
     "properties": {
@@ -8427,6 +8659,39 @@
     ],
     "title": "MessagePage"
    },
+   "MonitorIn": {
+    "properties": {
+     "chat_id": {
+      "type": "string",
+      "maxLength": 64,
+      "minLength": 8,
+      "title": "Chat Id"
+     },
+     "confirm": {
+      "type": "boolean",
+      "title": "Confirm",
+      "description": "Titular confirma que é um contato profissional e autoriza o monitoramento"
+     },
+     "display_name": {
+      "anyOf": [
+       {
+        "type": "string",
+        "maxLength": 120
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Display Name"
+     }
+    },
+    "type": "object",
+    "required": [
+     "chat_id",
+     "confirm"
+    ],
+    "title": "MonitorIn"
+   },
    "NoteIn": {
     "properties": {
      "title": {
@@ -9936,6 +10201,118 @@
     ],
     "title": "RevisionOut"
    },
+   "RuntimePatch": {
+    "properties": {
+     "whatsapp_enabled": {
+      "anyOf": [
+       {
+        "type": "boolean"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Whatsapp Enabled"
+     },
+     "ai_provider": {
+      "anyOf": [
+       {
+        "type": "string",
+        "enum": [
+         "rules",
+         "gemini",
+         "xai",
+         "openai",
+         "custom"
+        ]
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Ai Provider"
+     },
+     "llm_base_url": {
+      "anyOf": [
+       {
+        "type": "string",
+        "maxLength": 300
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Llm Base Url"
+     },
+     "llm_model": {
+      "anyOf": [
+       {
+        "type": "string",
+        "maxLength": 120
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Llm Model"
+     },
+     "mcp_enabled": {
+      "anyOf": [
+       {
+        "type": "boolean"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Mcp Enabled"
+     },
+     "semantic_enabled": {
+      "anyOf": [
+       {
+        "type": "boolean"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Semantic Enabled"
+     },
+     "auto_actions": {
+      "anyOf": [
+       {
+        "type": "boolean"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Auto Actions"
+     },
+     "version": {
+      "type": "integer",
+      "minimum": 0.0,
+      "title": "Version"
+     },
+     "llm_api_key": {
+      "anyOf": [
+       {
+        "type": "string",
+        "maxLength": 400
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Llm Api Key"
+     }
+    },
+    "type": "object",
+    "required": [
+     "version"
+    ],
+    "title": "RuntimePatch"
+   },
    "SearchHit": {
     "properties": {
      "type": {
@@ -10056,6 +10433,18 @@
       "type": "boolean",
       "title": "Confirm Terms",
       "description": "Titular confirma autorização, conta de teste e ciência dos termos/riscos"
+     },
+     "auto_actions": {
+      "anyOf": [
+       {
+        "type": "boolean"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Auto Actions",
+      "description": "Criar tarefas e lembretes automaticamente a partir das conversas monitoradas"
      }
     },
     "type": "object",

@@ -1386,6 +1386,46 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/integrations/whatsapp/chats": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Wa Chats
+         * @description Recent direct chats to pick from. Asking for it is what makes the collector send the list.
+         */
+        get: operations["wa_chats_api_v1_integrations_whatsapp_chats_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/integrations/whatsapp/chats/monitor": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Wa Monitor
+         * @description Start monitoring a chat from the picker: creates (or reuses) the contact and allows it.
+         */
+        post: operations["wa_monitor_api_v1_integrations_whatsapp_chats_monitor_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/integrations/mcp/tokens": {
         parameters: {
             query?: never;
@@ -1432,6 +1472,44 @@ export interface paths {
         put?: never;
         /** Retranscribe */
         post: operations["retranscribe_api_v1_media__media_id__retranscribe_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/settings/runtime": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Get Runtime */
+        get: operations["get_runtime_api_v1_settings_runtime_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        /** Patch Runtime */
+        patch: operations["patch_runtime_api_v1_settings_runtime_patch"];
+        trace?: never;
+    };
+    "/api/v1/settings/runtime/test-ai": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Test Ai
+         * @description Sends one fixed, data-free prompt to check address, model and key. Nothing is saved.
+         */
+        post: operations["test_ai_api_v1_settings_runtime_test_ai_post"];
         delete?: never;
         options?: never;
         head?: never;
@@ -1583,6 +1661,20 @@ export interface components {
             result: {
                 [key: string]: unknown;
             } | null;
+        };
+        /** AiTestIn */
+        AiTestIn: {
+            /**
+             * Provider
+             * @enum {string}
+             */
+            provider: "rules" | "gemini" | "xai" | "openai" | "custom";
+            /** Base Url */
+            base_url?: string | null;
+            /** Model */
+            model?: string | null;
+            /** Api Key */
+            api_key?: string | null;
         };
         /** AlertDetail */
         AlertDetail: {
@@ -2527,6 +2619,18 @@ export interface components {
             /** Next Cursor */
             next_cursor: string | null;
         };
+        /** MonitorIn */
+        MonitorIn: {
+            /** Chat Id */
+            chat_id: string;
+            /**
+             * Confirm
+             * @description Titular confirma que é um contato profissional e autoriza o monitoramento
+             */
+            confirm: boolean;
+            /** Display Name */
+            display_name?: string | null;
+        };
         /** NoteIn */
         NoteIn: {
             /** Title */
@@ -3025,6 +3129,27 @@ export interface components {
              */
             created_at: string;
         };
+        /** RuntimePatch */
+        RuntimePatch: {
+            /** Whatsapp Enabled */
+            whatsapp_enabled?: boolean | null;
+            /** Ai Provider */
+            ai_provider?: ("rules" | "gemini" | "xai" | "openai" | "custom") | null;
+            /** Llm Base Url */
+            llm_base_url?: string | null;
+            /** Llm Model */
+            llm_model?: string | null;
+            /** Mcp Enabled */
+            mcp_enabled?: boolean | null;
+            /** Semantic Enabled */
+            semantic_enabled?: boolean | null;
+            /** Auto Actions */
+            auto_actions?: boolean | null;
+            /** Version */
+            version: number;
+            /** Llm Api Key */
+            llm_api_key?: string | null;
+        };
         /** SearchHit */
         SearchHit: {
             /** Type */
@@ -3074,6 +3199,11 @@ export interface components {
              * @description Titular confirma autorização, conta de teste e ciência dos termos/riscos
              */
             confirm_terms: boolean;
+            /**
+             * Auto Actions
+             * @description Criar tarefas e lembretes automaticamente a partir das conversas monitoradas
+             */
+            auto_actions?: boolean | null;
         };
         /** SubscriptionIn */
         SubscriptionIn: {
@@ -6531,6 +6661,63 @@ export interface operations {
             };
         };
     };
+    wa_chats_api_v1_integrations_whatsapp_chats_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        [key: string]: unknown;
+                    };
+                };
+            };
+        };
+    };
+    wa_monitor_api_v1_integrations_whatsapp_chats_monitor_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["MonitorIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        [key: string]: unknown;
+                    };
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
     list_tokens_api_v1_integrations_mcp_tokens_get: {
         parameters: {
             query?: never;
@@ -6627,6 +6814,98 @@ export interface operations {
             cookie?: never;
         };
         requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        [key: string]: unknown;
+                    };
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    get_runtime_api_v1_settings_runtime_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        [key: string]: unknown;
+                    };
+                };
+            };
+        };
+    };
+    patch_runtime_api_v1_settings_runtime_patch: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["RuntimePatch"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        [key: string]: unknown;
+                    };
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    test_ai_api_v1_settings_runtime_test_ai_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["AiTestIn"];
+            };
+        };
         responses: {
             /** @description Successful Response */
             200: {

@@ -249,8 +249,17 @@ test.describe("signed in", () => {
 
   test("settings show honest integration status and MCP tokens", async ({ page }) => {
     await page.goto("/settings?tab=integrations");
-    await expect(page.getByText(/O coletor está desligado no servidor/)).toBeVisible();
-    await expect(page.getByText("Sem provedor de IA", { exact: false })).toBeVisible();
+    // The E2E server has no collector credentials: the card says so instead of offering a QR that never comes.
+    await expect(page.getByText(/Coletor sem credenciais internas/)).toBeVisible();
+    await expect(page.getByRole("heading", { name: "Inteligência artificial" })).toBeVisible();
+    await expect(page.getByText("Regras (sem IA)")).toBeVisible();
+    await page.getByLabel("Provedor").selectOption("gemini");
+    await expect(page.getByLabel("Chave de API")).toBeVisible();
+    await expect(page.getByRole("link", { name: /Gerar no site do Google Gemini/ })).toHaveAttribute("href", /aistudio\.google\.com/);
+    await expect(page.getByRole("button", { name: "Testar conexão" })).toBeDisabled(); // no key typed yet
+    await page.getByLabel("Provedor").selectOption("rules");
+    await expect(page.getByRole("switch", { name: /Criar tarefas e lembretes sozinho/ })).toBeVisible();
+    await expect(page.getByRole("switch", { name: /MCP/ })).toBeChecked();
     await page.getByLabel("Nome do token").fill(`Grok ${uid()}`);
     await page.getByRole("button", { name: "Gerar token" }).click();
     await expect(page.getByText("Copie agora")).toBeVisible();

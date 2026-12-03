@@ -7,6 +7,7 @@ import QRCode from "qrcode";
 import { type FormEvent, Suspense, useEffect, useState } from "react";
 
 import { PushSetup } from "@/components/push-setup";
+import { AiSetupCard, AutomationCard, RUNTIME_KEY, WaChatPicker } from "@/components/runtime-settings";
 import { useReauth } from "@/components/reauth";
 import { useToast } from "@/components/toast";
 import { ConfirmDialog, Dialog, ErrorState, Field, LoadMore, Loading, PageHeader, StatusBadge, Tabs } from "@/components/ui";
@@ -215,11 +216,12 @@ function QrView({ onClose }: { onClose: () => void }) {
           setError(null);
         }
       } catch (err) {
-        if (!stop) setError(err);
+        // Right after "Conectar" the collector is still opening WhatsApp Web: keep waiting, not an error.
+        if (!stop) setError(err instanceof ApiError && err.code === "qr_unavailable" ? null : err);
       }
     };
     void fetchQr();
-    const id = window.setInterval(() => void fetchQr(), 15_000);
+    const id = window.setInterval(() => void fetchQr(), 5_000);
     return () => {
       stop = true;
       window.clearInterval(id);
@@ -241,7 +243,7 @@ function QrView({ onClose }: { onClose: () => void }) {
       ) : error ? (
         <ErrorState error={error} />
       ) : (
-        <Loading label="Aguardando o coletor gerar o código…" />
+        <Loading label="Abrindo o WhatsApp Web e gerando o código (até 1 minuto)…" />
       )}
     </Dialog>
   );
@@ -253,36 +255,61 @@ function WhatsAppCard({ wa }: { wa: WhatsAppStatus }) {
   const toast = useToast();
   const withReauth = useReauth();
   const [terms, setTerms] = useState(false);
+  const [auto, setAuto] = useState(true);
   const [showQr, setShowQr] = useState(false);
+  const [showChats, setShowChats] = useState(false);
   const [confirmLogout, setConfirmLogout] = useState(false);
   const act = useMutation({
-    mutationFn: (path: "start" | "stop" | "logout") => withReauth(() => api.post<WhatsAppStatus>(`/integrations/whatsapp/${path}`, path === "start" ? { confirm_terms: terms } : {})),
+    mutationFn: (path: "start" | "stop" | "logout") =>
+      withReauth(() => api.post<WhatsAppStatus>(`/integrations/whatsapp/${path}`, path === "start" ? { confirm_terms: terms, ...(linked ? {} : { auto_actions: auto }) } : {})),
     onSuccess: (_r, path) => {
       setConfirmLogout(false);
-      toast(path === "start" ? "Coletor solicitado. Aguarde o QR." : path === "stop" ? "Coleta pausada." : "WhatsApp desvinculado.");
+      if (path === "start" && !linked) setShowQr(true);
+      toast(path === "start" ? (linked ? "Coleta retomada." : "Gerando o QR…") : path === "stop" ? "Coleta pausada." : "WhatsApp desvinculado.");
       void qc.invalidateQueries({ queryKey: ["integrations"] });
+      void qc.invalidateQueries({ queryKey: RUNTIME_KEY });
     },
     onError: (err) => {
       setConfirmLogout(false);
       if (!isCancel(err)) toast(errorMessage(err), "error");
     },
   });
-  const disabledByServer = wa.mode !== "web";
+  const linked = wa.mode === "web" && Boolean(wa.consent_at);
+  // Once the phone scans the code, the QR gives way to picking chats.
+  const justConnected = showQr && wa.status === "ready";
   return (
     <section className="card p-4">
       <div className="mb-2 flex flex-wrap items-center justify-between gap-2">
-        <h2 className="font-semibold">WhatsApp (experimental, opcional)</h2>
+        <h2 className="font-semibold">WhatsApp</h2>
         <StatusBadge status={wa.status} />
       </div>
       {wa.detail ? <p className="muted mb-2 text-sm">{wa.detail}</p> : null}
-      {disabledByServer ? (
+      {wa.available === false ? (
         <p className="text-sm">
-          O coletor está desligado no servidor (<code>WA_MODE={wa.mode}</code>). Use a{" "}
+          Enquanto isso, use a{" "}
           <Link className="underline" href="/settings/import">
-            importação autorizada
-          </Link>{" "}
-          de conversas exportadas.
+            importação de conversas exportadas
+          </Link>
+          .
         </p>
+      ) : !linked ? (
+        <>
+          <p className="mb-2 text-sm">Conecte seu WhatsApp lendo um QR, como no WhatsApp Web. Ele fica conectado e o Junin acompanha só as conversas que você escolher.</p>
+          <p className="mb-2 rounded-lg bg-[var(--color-warn-soft)] p-3 text-sm text-[var(--color-warn)]">
+            Integração não oficial: use apenas na sua própria conta. Pode violar os termos do WhatsApp e a conta pode ser restringida. Grupos são descartados e nada é enviado.
+          </p>
+          <label className="mb-1 flex min-h-11 items-start gap-3 text-sm">
+            <input type="checkbox" className="mt-1 h-5 w-5" checked={auto} onChange={(e) => setAuto(e.target.checked)} />
+            Criar tarefas e lembretes automaticamente a partir das conversas escolhidas
+          </label>
+          <label className="mb-3 flex min-h-11 items-start gap-3 text-sm">
+            <input type="checkbox" className="mt-1 h-5 w-5" checked={terms} onChange={(e) => setTerms(e.target.checked)} />
+            Sou o titular desta conta, autorizo a coleta e estou ciente dos riscos e termos.
+          </label>
+          <button type="button" className="btn btn-primary" disabled={!terms || act.isPending} onClick={() => act.mutate("start")}>
+            Conectar WhatsApp
+          </button>
+        </>
       ) : (
         <>
           <ul className="muted mb-3 space-y-0.5 text-xs">
@@ -295,45 +322,44 @@ function WhatsAppCard({ wa }: { wa: WhatsAppStatus }) {
               </li>
             ) : null}
             {wa.last_error_code ? <li>Último erro: {wa.last_error_code}</li> : null}
+            <li>Tarefas e lembretes automáticos: {wa.auto_actions ? "ligados" : "desligados"} (mude em Automação, acima)</li>
           </ul>
-          {!wa.consent_at ? (
-            <>
-              <p className="mb-2 rounded-lg bg-[var(--color-warn-soft)] p-3 text-sm text-[var(--color-warn)]">
-                Integração não oficial: use apenas em conta própria autorizada (de preferência secundária). Pode violar termos do WhatsApp e a conta pode ser restringida. Somente contatos que você
-                autorizar são analisados; grupos são descartados; nada é enviado.
-              </p>
-              <label className="mb-3 flex min-h-11 items-start gap-3 text-sm">
-                <input type="checkbox" className="mt-1 h-5 w-5" checked={terms} onChange={(e) => setTerms(e.target.checked)} />
-                Sou o titular desta conta, autorizo a coleta e estou ciente dos riscos e termos.
-              </label>
-              <button type="button" className="btn btn-primary" disabled={!terms || act.isPending} onClick={() => act.mutate("start")}>
-                Vincular WhatsApp
+          <div className="flex flex-wrap gap-2">
+            {wa.qr_available || wa.status === "awaiting_qr" ? (
+              <button type="button" className="btn btn-primary" onClick={() => setShowQr(true)}>
+                Mostrar QR
               </button>
-            </>
-          ) : (
-            <div className="flex flex-wrap gap-2">
-              {wa.qr_available || wa.status === "awaiting_qr" ? (
-                <button type="button" className="btn btn-primary" onClick={() => setShowQr(true)}>
-                  Mostrar QR
-                </button>
-              ) : null}
-              {wa.desired_state === "running" ? (
-                <button type="button" className="btn btn-secondary" disabled={act.isPending} onClick={() => act.mutate("stop")}>
-                  Pausar coleta
-                </button>
-              ) : (
-                <button type="button" className="btn btn-secondary" disabled={act.isPending} onClick={() => act.mutate("start")}>
-                  Retomar coleta
-                </button>
-              )}
-              <button type="button" className="btn btn-ghost text-[var(--color-urgent)]" onClick={() => setConfirmLogout(true)}>
-                Desvincular
+            ) : null}
+            {wa.status === "ready" ? (
+              <button type="button" className="btn btn-primary" onClick={() => setShowChats(true)}>
+                Escolher conversas
               </button>
-            </div>
-          )}
+            ) : null}
+            {wa.desired_state === "running" ? (
+              <button type="button" className="btn btn-secondary" disabled={act.isPending} onClick={() => act.mutate("stop")}>
+                Pausar coleta
+              </button>
+            ) : (
+              <button type="button" className="btn btn-secondary" disabled={act.isPending} onClick={() => act.mutate("start")}>
+                Retomar coleta
+              </button>
+            )}
+            <button type="button" className="btn btn-ghost text-[var(--color-urgent)]" onClick={() => setConfirmLogout(true)}>
+              Desvincular
+            </button>
+          </div>
         </>
       )}
-      {showQr ? <QrView onClose={() => setShowQr(false)} /> : null}
+      {showQr && !justConnected ? <QrView onClose={() => setShowQr(false)} /> : null}
+      {showChats || justConnected ? (
+        <WaChatPicker
+          connected={justConnected}
+          onClose={() => {
+            setShowQr(false);
+            setShowChats(false);
+          }}
+        />
+      ) : null}
       <ConfirmDialog
         open={confirmLogout}
         title="Desvincular WhatsApp?"
@@ -390,7 +416,7 @@ function McpTokens({ endpoint, enabled }: { endpoint: string | null; enabled: bo
           Endereço: <code className="break-all">{endpoint}</code>
         </p>
       ) : (
-        <p className="muted mb-2 text-sm">Ative MCP_ENABLED no servidor (com HTTPS) para conectar o Grok.</p>
+        <p className="muted mb-2 text-sm">Ligue “Conexão com o Grok e outros apps (MCP)” em Automação, acima.</p>
       )}
       <p className="muted mb-3 text-xs">
         Token de leitura consulta resumo, alertas, agenda e tarefas. Token de escrita também cria tarefas, notas e lembretes explícitos. Nenhum token envia mensagens, paga ou exporta dados.
@@ -487,23 +513,18 @@ function IntegrationsTab() {
   const d = q.data;
   return (
     <div className="space-y-4">
-      <section className="card p-4">
-        <div className="mb-2 flex flex-wrap items-center justify-between gap-2">
-          <h2 className="font-semibold">Análise das conversas</h2>
-          <StatusBadge status={d.ai.engine} />
-        </div>
-        <p className="text-sm">
-          {d.ai.engine === "provider" ? `Provedor configurado: ${d.ai.model ?? "modelo não informado"}.` : (d.ai.detail ?? "Análise por regras conservadoras.")}
-        </p>
-        {d.ai.engine === "provider" ? (
-          <ul className="muted mt-2 space-y-0.5 text-xs">
-            <li>Hoje: {d.ai.tokens_today} tokens · US$ {d.ai.cost_today_usd.toFixed(4)} · {d.ai.errors_today} erro(s)</li>
-            {d.ai.circuit_open ? <li className="text-[var(--color-warn)]">Provedor instável: usando regras temporariamente.</li> : null}
-            {!d.ai.budget_ok ? <li className="text-[var(--color-warn)]">Orçamento atingido ({d.ai.budget_reason}): usando regras até renovar.</li> : null}
-          </ul>
-        ) : null}
-      </section>
       <WhatsAppCard wa={d.whatsapp} />
+      <AiSetupCard />
+      {d.ai.engine === "provider" ? (
+        <ul className="muted -mt-2 space-y-0.5 px-1 text-xs">
+          <li>
+            IA hoje ({d.ai.model ?? "modelo"}): {d.ai.tokens_today} tokens · US$ {d.ai.cost_today_usd.toFixed(4)} · {d.ai.errors_today} erro(s)
+          </li>
+          {d.ai.circuit_open ? <li className="text-[var(--color-warn)]">Provedor instável: usando regras temporariamente.</li> : null}
+          {!d.ai.budget_ok ? <li className="text-[var(--color-warn)]">Orçamento atingido ({d.ai.budget_reason}): usando regras até renovar.</li> : null}
+        </ul>
+      ) : null}
+      <AutomationCard />
       <section className="card p-4">
         <div className="mb-2 flex flex-wrap items-center justify-between gap-2">
           <h2 className="font-semibold">Transcrição de áudio</h2>

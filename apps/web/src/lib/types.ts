@@ -107,6 +107,50 @@ export interface WhatsAppStatus {
   consent_at?: string | null;
   adapter_version?: string | null;
   qr_available?: boolean;
+  /** The server has the collector's internal credentials, so the owner can connect from the screen. */
+  available?: boolean;
+  auto_actions?: boolean;
+}
+
+export interface AiPreset {
+  id: "gemini" | "xai" | "openai";
+  label: string;
+  base_url: string;
+  model: string;
+  key_url: string;
+}
+
+export type AiProvider = "rules" | AiPreset["id"] | "custom";
+
+export interface RuntimeSettings {
+  version: number;
+  whatsapp_enabled: boolean;
+  whatsapp_available: boolean;
+  ai_provider: AiProvider;
+  llm_base_url: string | null;
+  llm_model: string | null;
+  llm_key_set: boolean;
+  llm_active: boolean;
+  mcp_enabled: boolean;
+  semantic_enabled: boolean;
+  semantic_available: boolean;
+  semantic_external: boolean;
+  auto_actions: boolean;
+  presets: AiPreset[];
+}
+
+export interface WaChat {
+  id: string;
+  name: string;
+  hint: string | null;
+  last_at: string | null;
+  contact_id: string | null;
+  monitored: boolean;
+}
+
+export interface WaChatList {
+  status: "ready" | "loading" | "waiting_connection";
+  items: WaChat[];
 }
 
 interface JobInfo {
