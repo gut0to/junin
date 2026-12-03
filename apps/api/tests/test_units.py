@@ -19,7 +19,8 @@ from junin.security import crypto
 from junin.security.passwords import hash_password, password_problems, verify_password
 from junin.timeutil import at_local, in_quiet_hours, quiet_hours_end
 
-ROOT = Path(__file__).resolve().parents[3]
+# Repo root in a checkout, /app in the test image: the nearest parent that holds fixtures/.
+ROOT = next(p for p in Path(__file__).resolve().parents if (p / "fixtures" / "scenarios.json").is_file())
 ANCHOR = datetime.fromisoformat("2026-12-02T09:00:00-03:00")  # quarta-feira
 SP = "America/Sao_Paulo"
 

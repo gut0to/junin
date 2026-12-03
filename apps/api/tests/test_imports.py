@@ -12,7 +12,8 @@ from junin.db import session_scope
 from junin.models import ImportRow, Message, Note, Reminder, Task
 from tests.conftest import Api, allowed_contact
 
-ROOT = Path(__file__).resolve().parents[3]
+# Repo root in a checkout, /app in the test image: the nearest parent that holds fixtures/.
+ROOT = next(p for p in Path(__file__).resolve().parents if (p / "fixtures" / "scenarios.json").is_file())
 
 
 def preview(api: Api, name: str, content: bytes, status: int = 200, **form: Any) -> Any:
