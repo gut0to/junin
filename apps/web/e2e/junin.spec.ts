@@ -263,6 +263,17 @@ test.describe("signed in", () => {
     await expectNamedButtons(page);
   });
 
+  test("no page overflows sideways even with wider fonts", async ({ page }) => {
+    // Linux CI fonts are wider than Windows/macOS ones; a wide font here catches layouts that only fit by luck.
+    for (const path of ["/", "/inbox", "/tasks", "/calendar", "/notes", "/memory", "/contacts", "/projects", "/assistant", "/settings"]) {
+      await page.goto(path);
+      await page.waitForLoadState("networkidle");
+      await page.addStyleTag({ content: "* { font-family: Verdana, 'DejaVu Sans', sans-serif !important; letter-spacing: 0.03em !important; }" });
+      const widths = await page.evaluate(() => [document.documentElement.scrollWidth, document.documentElement.clientWidth]);
+      expect(widths[0], `${path} is wider than the screen`).toBeLessThanOrEqual(widths[1]!);
+    }
+  });
+
   test("quick capture creates a reminder", async ({ page }) => {
     const subject = `Lembrete E2E ${uid()}`;
     await page.getByRole("button", { name: /Captura rápida/ }).first().click();

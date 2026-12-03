@@ -88,7 +88,7 @@ export default function TodayPage() {
       <p className="card mb-4 p-4 font-medium" aria-live="polite">
         {d.headline}
       </p>
-      <div className="grid gap-4 md:grid-cols-2">
+      <div className="grid grid-cols-1 gap-4 md:grid-cols-2">
         <Section title="Alertas importantes" count={d.urgent_alerts.length} empty="Nenhum alerta crítico ou de alta prioridade.">
           <ul className="divide-y divide-[var(--border)]">
             {d.urgent_alerts.map((a) => (
@@ -97,7 +97,7 @@ export default function TodayPage() {
                 <Link href={`/inbox?open=${a.id}`} className="min-w-0 flex-1 truncate hover:underline">
                   {a.title}
                 </Link>
-                {a.contact ? <span className="muted truncate text-xs">{a.contact}</span> : null}
+                {a.contact ? <span className="muted min-w-0 max-w-[45%] truncate text-xs">{a.contact}</span> : null}
               </li>
             ))}
           </ul>

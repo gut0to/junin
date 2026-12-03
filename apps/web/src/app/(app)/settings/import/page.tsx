@@ -228,7 +228,7 @@ export default function ImportPage() {
           )}
         </Field>
         {whatsapp ? (
-          <div className="grid gap-3 sm:grid-cols-2">
+          <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
             <Field label="Contato da conversa" hint="Somente contatos autorizados.">
               {(id) => (
                 <select id={id} className="input" value={contactId} onChange={(e) => setContactId(e.target.value)}>
@@ -292,7 +292,7 @@ export default function ImportPage() {
           {!isWa && preview.columns?.length ? (
             <details className="mb-3" open={!mapping?.title}>
               <summary className="cursor-pointer text-sm font-medium">Mapeamento de colunas</summary>
-              <div className="mt-2 grid gap-2 sm:grid-cols-2">
+              <div className="mt-2 grid grid-cols-1 gap-2 sm:grid-cols-2">
                 {Object.keys(FIELD_LABEL).map((f) => (
                   <Field key={f} label={FIELD_LABEL[f] ?? f}>
                     {(id) => (

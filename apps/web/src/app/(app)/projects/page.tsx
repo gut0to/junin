@@ -71,7 +71,7 @@ function ProjectEditor({ project, onClose }: { project: Project | null; onClose:
       <form onSubmit={submit} noValidate>
         <Field label="Nome">{(id) => <input id={id} className="input" value={name} maxLength={200} onChange={(e) => setName(e.target.value)} />}</Field>
         <Field label="Descrição">{(id) => <textarea id={id} className="input min-h-20" value={description} onChange={(e) => setDescription(e.target.value)} />}</Field>
-        <div className="grid gap-3 sm:grid-cols-2">
+        <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
           <Field label="Situação">
             {(id) => (
               <select id={id} className="input" value={status} onChange={(e) => setStatus(e.target.value)}>
@@ -240,7 +240,7 @@ function ProjectsInner() {
       ) : q.isError ? (
         <ErrorState error={q.error} onRetry={() => void q.refetch()} />
       ) : q.data.length ? (
-        <ul className="grid gap-2 sm:grid-cols-2">
+        <ul className="grid grid-cols-1 gap-2 sm:grid-cols-2">
           {q.data.map((p) => (
             <li key={p.id}>
               <button type="button" className="card w-full p-3 text-left hover:border-[var(--color-accent)]" onClick={() => router.replace(`/projects?open=${p.id}`, { scroll: false })}>

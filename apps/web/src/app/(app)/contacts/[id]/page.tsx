@@ -242,7 +242,7 @@ function ContextTab({ id }: { id: string }) {
   const d = q.data;
   const str = (v: unknown) => (typeof v === "string" ? v : null);
   return (
-    <div className="grid gap-3 md:grid-cols-2">
+    <div className="grid grid-cols-1 gap-3 md:grid-cols-2">
       <section className="card p-3">
         <h3 className="mb-1 font-semibold">Pendências</h3>
         {d.obligations.length ? (

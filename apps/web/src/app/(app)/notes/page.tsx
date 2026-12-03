@@ -213,7 +213,7 @@ function NotesInner() {
           { value: "trash", label: "Lixeira" },
         ]}
       />
-      <div className="mb-3 grid gap-2 sm:grid-cols-2">
+      <div className="mb-3 grid grid-cols-1 gap-2 sm:grid-cols-2">
         <div>
           <label htmlFor="note-search" className="sr-only">
             Buscar notas
@@ -240,7 +240,7 @@ function NotesInner() {
         <ErrorState error={notes.error} onRetry={() => void notes.refetch()} />
       ) : sorted.length ? (
         <>
-          <ul className="grid gap-2 sm:grid-cols-2">
+          <ul className="grid grid-cols-1 gap-2 sm:grid-cols-2">
             {sorted.map((n) => (
               <li key={n.id} className="card flex flex-col p-3">
                 <button type="button" className="min-w-0 flex-1 text-left" onClick={() => setEditing(n)}>

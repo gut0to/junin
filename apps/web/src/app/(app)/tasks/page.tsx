@@ -92,7 +92,7 @@ function TaskEditor({ task, lists, onClose }: { task: Task; lists: TaskList[]; o
       <form onSubmit={submit} noValidate>
         <Field label="Título">{(id) => <input id={id} className="input" value={title} maxLength={300} onChange={(e) => setTitle(e.target.value)} />}</Field>
         <Field label="Descrição">{(id) => <textarea id={id} className="input min-h-20" value={description} onChange={(e) => setDescription(e.target.value)} />}</Field>
-        <div className="grid gap-3 sm:grid-cols-2">
+        <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
           <Field label="Lista">
             {(id) => (
               <select id={id} className="input" value={listId} onChange={(e) => setListId(e.target.value)}>
@@ -423,7 +423,7 @@ function TasksInner() {
           { value: "done", label: "Concluídas" },
         ]}
       />
-      <div className="mb-3 grid gap-2 sm:grid-cols-2">
+      <div className="mb-3 grid grid-cols-1 gap-2 sm:grid-cols-2">
         <div>
           <label htmlFor="list-filter" className="sr-only">
             Lista

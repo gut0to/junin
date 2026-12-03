@@ -233,7 +233,7 @@ export default function MemoryDetailPage() {
         </p>
       ) : null}
       {m.status === "superseded" ? <p className="muted mb-3 text-sm">Esta versão foi substituída. Veja o histórico abaixo.</p> : null}
-      <div className="grid gap-4 lg:grid-cols-[minmax(0,1fr)_320px]">
+      <div className="grid grid-cols-1 gap-4 lg:grid-cols-[minmax(0,1fr)_320px]">
         <div className="min-w-0 space-y-4">
           {editing ? <Editor key={m.version} m={m} onDone={() => setEditing(false)} /> : <article className="card p-4"><MemoryMarkdown body={m.body} links={links} /></article>}
           {m.tags.length ? (

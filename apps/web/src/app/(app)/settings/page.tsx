@@ -106,7 +106,7 @@ function PreferencesEditor({ initial }: { initial: Preferences }) {
           <Field label="Fim do dia">{(id) => <input id={id} type="time" className="input" value={form.briefing_evening ?? ""} onChange={(e) => set("briefing_evening", e.target.value || null)} />}</Field>
         </div>
         <p className="muted mb-3 text-xs">Deixe vazio para não receber aquele resumo.</p>
-        <div className="grid gap-3 sm:grid-cols-3">
+        <div className="grid grid-cols-1 gap-3 sm:grid-cols-3">
           <Field label="Aviso antes de reuniões (min)">
             {(id) => <input id={id} type="number" min={0} max={240} className="input" value={form.premeeting_minutes ?? 30} onChange={(e) => set("premeeting_minutes", Number(e.target.value))} />}
           </Field>
@@ -120,7 +120,7 @@ function PreferencesEditor({ initial }: { initial: Preferences }) {
       </section>
       <section className="card p-4">
         <h2 className="mb-3 font-semibold">Quando notificar fora do Inbox</h2>
-        <div className="grid gap-3 sm:grid-cols-2">
+        <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
           <Field label="Push no celular">
             {(id) => (
               <select id={id} className="input" value={form.push_min_band} onChange={(e) => set("push_min_band", e.target.value as Preferences["push_min_band"])}>
@@ -157,7 +157,7 @@ function PreferencesEditor({ initial }: { initial: Preferences }) {
       </section>
       <section className="card p-4">
         <h2 className="mb-3 font-semibold">Retenção e orçamento de IA</h2>
-        <div className="grid gap-3 sm:grid-cols-2">
+        <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
           <Field label="Guardar mensagens por (dias)">
             {(id) => <input id={id} type="number" min={1} max={3650} className="input" value={form.retention_messages_days ?? 90} onChange={(e) => set("retention_messages_days", Number(e.target.value))} />}
           </Field>
@@ -396,7 +396,7 @@ function McpTokens({ endpoint, enabled }: { endpoint: string | null; enabled: bo
         Token de leitura consulta resumo, alertas, agenda e tarefas. Token de escrita também cria tarefas, notas e lembretes explícitos. Nenhum token envia mensagens, paga ou exporta dados.
       </p>
       <form
-        className="mb-3 grid gap-2 sm:grid-cols-[1fr_auto_auto]"
+        className="mb-3 grid grid-cols-1 gap-2 sm:grid-cols-[minmax(0,1fr)_auto_auto]"
         onSubmit={(e) => {
           e.preventDefault();
           if (name.trim()) create.mutate();

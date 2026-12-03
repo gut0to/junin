@@ -121,7 +121,7 @@ export default function AssistantPage() {
           </button>
         }
       />
-      <div className="grid gap-4 md:grid-cols-[1fr_14rem]">
+      <div className="grid grid-cols-1 gap-4 md:grid-cols-[minmax(0,1fr)_14rem]">
         <section aria-label="Conversa" className="card flex min-h-[50vh] flex-col p-3">
           <div className="flex-1 space-y-3 overflow-y-auto" aria-live="polite">
             {load.isFetching && !view ? <Loading /> : null}
