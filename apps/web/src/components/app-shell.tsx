@@ -73,7 +73,7 @@ export function ThemeToggle() {
   return (
     <button
       type="button"
-      className="btn btn-ghost w-full justify-start"
+      className="flex h-9 w-full items-center gap-3 rounded-lg px-3 text-sm transition-colors hover:bg-[var(--raised)]"
       onClick={() => {
         const next = !dark;
         document.documentElement.classList.toggle("dark", next);
@@ -81,7 +81,7 @@ export function ThemeToggle() {
         setDark(next);
       }}
     >
-      {dark ? <Sun aria-hidden className="h-5 w-5" /> : <Moon aria-hidden className="h-5 w-5" />}
+      {dark ? <Sun aria-hidden className="muted h-[18px] w-[18px]" strokeWidth={1.5} /> : <Moon aria-hidden className="muted h-[18px] w-[18px]" strokeWidth={1.5} />}
       {dark ? "Tema claro" : "Tema escuro"}
     </button>
   );
@@ -134,11 +134,11 @@ export function AppShell({ children }: { children: ReactNode }) {
         Pular para o conteúdo
       </a>
       <div className="md:flex">
-        <aside className="sticky top-0 hidden h-screen w-60 shrink-0 flex-col border-r border-[var(--border)] bg-[var(--card)] p-3 md:flex" aria-label="Menu lateral">
-          <Link href="/" className="mb-4 flex items-center gap-2 px-2 py-1 text-xl font-bold text-[var(--color-brand)] dark:text-[var(--color-accent)]">
-            <img src="/icons/icon.svg" alt="" width={28} height={28} /> Junin
+        <aside className="sticky top-0 hidden h-screen w-60 shrink-0 flex-col border-r border-[var(--border)] bg-[var(--card)] px-3 py-4 md:flex" aria-label="Menu lateral">
+          <Link href="/" className="mb-5 flex items-center gap-2 px-3 text-[1.0625rem] font-semibold">
+            <img src="/icons/icon.svg" alt="" width={22} height={22} /> Junin
           </Link>
-          <button type="button" className="btn btn-primary mb-3" onClick={() => setCapture(true)}>
+          <button type="button" className="btn btn-primary mb-5 min-h-10 text-sm" onClick={() => setCapture(true)}>
             <Plus aria-hidden className="h-4 w-4" /> Captura rápida
           </button>
           <nav aria-label="Navegação principal" className="flex flex-1 flex-col gap-0.5 overflow-y-auto">
@@ -147,19 +147,19 @@ export function AppShell({ children }: { children: ReactNode }) {
                 key={href}
                 href={href}
                 aria-current={isActive(pathname, href) ? "page" : undefined}
-                className={`flex min-h-11 items-center gap-3 rounded-lg px-3 text-sm font-medium ${isActive(pathname, href) ? "bg-[var(--color-accent-soft)] text-[var(--color-brand)]" : "hover:bg-black/5 dark:hover:bg-white/5"}`}
+                className={`flex h-9 items-center gap-3 rounded-lg px-3 text-sm transition-colors ${isActive(pathname, href) ? "bg-[var(--raised)] font-medium shadow-[inset_0_1px_0_rgb(255_255_255/0.06)]" : "muted hover:bg-[var(--raised)] hover:text-[var(--fg)]"}`}
               >
-                <Icon aria-hidden className="h-5 w-5" />
+                <Icon aria-hidden className={`h-[18px] w-[18px] ${isActive(pathname, href) ? "text-[var(--color-accent)]" : ""}`} strokeWidth={1.5} />
                 <span className="flex-1">{label}</span>
-                {badge(href) ? <span className="chip border-[var(--color-brand)]">{badge(href)}</span> : null}
+                {badge(href) ? <span className="count">{badge(href)}</span> : null}
               </Link>
             ))}
           </nav>
-          <div className="mt-2 border-t border-[var(--border)] pt-2">
-            <p className="muted truncate px-3 text-xs">{me.data.display_name}</p>
+          <div className="mt-3 border-t border-[var(--border)] pt-3">
+            <p className="muted mb-1 truncate px-3 text-xs">{me.data.display_name}</p>
             <ThemeToggle />
-            <button type="button" className="btn btn-ghost w-full justify-start" onClick={() => void logout()}>
-              <LogOut aria-hidden className="h-5 w-5" /> Sair
+            <button type="button" className="flex h-9 w-full items-center gap-3 rounded-lg px-3 text-sm transition-colors hover:bg-[var(--raised)]" onClick={() => void logout()}>
+              <LogOut aria-hidden className="muted h-[18px] w-[18px]" strokeWidth={1.5} /> Sair
             </button>
           </div>
         </aside>
@@ -170,7 +170,7 @@ export function AppShell({ children }: { children: ReactNode }) {
               <WifiOff aria-hidden className="h-4 w-4" /> Você está offline. Os dados exibidos podem estar desatualizados e nada é salvo até a conexão voltar.
             </div>
           ) : null}
-          <main id="conteudo" className="mx-auto w-full max-w-4xl px-4 pb-28 pt-5 md:px-8 md:pb-10">
+          <main id="conteudo" className="mx-auto w-full max-w-5xl px-4 pb-28 pt-6 md:px-10 md:pb-12 md:pt-10">
             {children}
           </main>
         </div>
@@ -201,7 +201,7 @@ export function AppShell({ children }: { children: ReactNode }) {
             <Icon aria-hidden className="h-5 w-5" />
             {label}
             {badge(href) ? (
-              <span className="absolute right-[22%] top-1.5 rounded-full bg-[var(--color-urgent)] px-1.5 text-[10px] font-bold text-white" aria-label={`${badge(href)} não lidos`}>
+              <span className="absolute right-[22%] top-1.5 rounded-full bg-[var(--color-urgent)] px-1.5 text-[11px] font-medium leading-4 text-white dark:text-[#1f0f0e]" aria-label={`${badge(href)} não lidos`}>
                 {badge(href)}
               </span>
             ) : null}
@@ -217,7 +217,7 @@ export function AppShell({ children }: { children: ReactNode }) {
           {NAV.filter((n) => !MOBILE_MAIN.includes(n.href)).map(({ href, label, icon: Icon }) => (
             <Link key={href} href={href} onClick={() => setMore(false)} className="flex min-h-12 items-center gap-3 rounded-lg px-3 font-medium hover:bg-black/5 dark:hover:bg-white/5">
               <Icon aria-hidden className="h-5 w-5" /> {label}
-              {badge(href) ? <span className="chip ml-auto">{badge(href)}</span> : null}
+              {badge(href) ? <span className="count ml-auto">{badge(href)}</span> : null}
             </Link>
           ))}
           <ThemeToggle />

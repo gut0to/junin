@@ -1,25 +1,59 @@
 "use client";
 
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { CalendarClock, Clock3, Hourglass } from "lucide-react";
+import { ChevronRight } from "lucide-react";
 import Link from "next/link";
+import type { ReactNode } from "react";
 
 import { useToast } from "@/components/toast";
 import { BandBadge, ErrorState, Loading, PageHeader } from "@/components/ui";
 import { api, errorMessage } from "@/lib/api";
-import { useMe, useTz } from "@/lib/auth";
+import { useTz } from "@/lib/auth";
 import { dueLabel, formatDay, formatLongDay, formatTime, utcToZoned } from "@/lib/time";
 import type { BriefObligation, BriefTask, Dashboard, Occurrence } from "@/lib/types";
 
-function Section({ title, count, children, empty }: { title: string; count?: number; children: React.ReactNode; empty: string }) {
+/** One figure of the day. The whole tile is a link to where those items live. */
+function Figure({ href, label, value, tone }: { href: string; label: string; value: number; tone?: "urgent" | "accent" }) {
+  const color = value === 0 ? "muted" : tone === "urgent" ? "text-[var(--color-urgent)]" : tone === "accent" ? "text-[var(--color-accent)]" : "";
   return (
-    <section className="card p-4" aria-label={title}>
-      <h2 className="mb-2 flex items-center gap-2 text-base font-bold">
-        {title}
-        {count ? <span className="chip">{count}</span> : null}
-      </h2>
-      {count ? children : <p className="muted text-sm">{empty}</p>}
+    <Link href={href} className="card group flex min-w-0 flex-col gap-2 p-4 transition-colors hover:border-[color-mix(in_srgb,var(--fg)_22%,transparent)]">
+      <span className="muted flex items-center justify-between text-sm">
+        {label}
+        <ChevronRight aria-hidden className="h-4 w-4 opacity-0 transition-opacity group-hover:opacity-100" strokeWidth={1.5} />
+      </span>
+      <span className={`text-[2rem] font-medium leading-none tabular-nums ${color}`}>{value}</span>
+    </Link>
+  );
+}
+
+function Section({ title, href, linkLabel, children }: { title: string; href: string; linkLabel: string; children: ReactNode }) {
+  return (
+    <section className="card p-2" aria-label={title}>
+      <div className="flex items-center justify-between px-3 pb-1 pt-2">
+        <h2 className="text-[0.9375rem] font-medium">{title}</h2>
+        <Link href={href} className="muted text-xs transition-colors hover:text-[var(--fg)]">
+          {linkLabel}
+        </Link>
+      </div>
+      <ul>{children}</ul>
     </section>
+  );
+}
+
+/** A full-width clickable row: title, quiet context, and the deadline as a stamp on the right. */
+function Row({ href, title, context, due, dueTone, lead, control }: { href: string; title: string; context?: string | null; due?: string; dueTone?: "urgent"; lead?: ReactNode; control?: ReactNode }) {
+  return (
+    <li className="flex items-center rounded-lg transition-colors hover:bg-[var(--raised)]">
+      {control ? <span className="flex h-11 w-11 shrink-0 items-center justify-center">{control}</span> : null}
+      <Link href={href} className={`flex min-h-11 min-w-0 flex-1 items-center gap-3 py-2 pr-3 text-sm ${control ? "" : "pl-3"}`}>
+        {lead}
+        <span className="min-w-0 flex-1 truncate">
+          {title}
+          {context ? <span className="muted"> · {context}</span> : null}
+        </span>
+        {due ? <span className={`due shrink-0 ${dueTone === "urgent" ? "text-[var(--color-urgent)]" : "muted"}`}>{due}</span> : null}
+      </Link>
+    </li>
   );
 }
 
@@ -30,133 +64,113 @@ function TaskRow({ t, overdue }: { t: BriefTask; overdue?: boolean }) {
   const done = useMutation({
     mutationFn: () => api.post(`/tasks/${t.id}/complete`, { version: t.version }),
     onSuccess: () => {
-      toast("Tarefa concluída.");
+      toast("Tarefa concluída");
       void qc.invalidateQueries();
     },
     onError: (err) => toast(errorMessage(err), "error"),
   });
   return (
-    <li className="flex min-h-11 items-center gap-3 py-1">
-      <input type="checkbox" className="h-5 w-5 shrink-0" aria-label={`Concluir ${t.title}`} disabled={done.isPending} onChange={() => done.mutate()} />
-      <Link href={`/tasks?open=${t.id}`} className="min-w-0 flex-1 truncate hover:underline">
-        {t.title}
-      </Link>
-      <span className={`text-xs ${overdue ? "font-semibold text-[var(--color-urgent)]" : "muted"}`}>{dueLabel(t, tz)}</span>
-    </li>
+    <Row
+      href={`/tasks?open=${t.id}`}
+      title={t.title}
+      due={dueLabel(t, tz)}
+      dueTone={overdue ? "urgent" : undefined}
+      control={<input type="checkbox" className="h-[18px] w-[18px] accent-[var(--color-brand)]" aria-label={`Concluir ${t.title}`} disabled={done.isPending} onChange={() => done.mutate()} />}
+    />
   );
 }
 
-function EventRow({ e }: { e: Occurrence }) {
-  const tz = useTz();
-  return (
-    <li className="flex min-h-11 items-center gap-3 py-1">
-      <span className="muted w-24 shrink-0 text-xs">
-        {e.all_day ? `Dia inteiro${e.start_date ? ` · ${formatDay(e.start_date)}` : ""}` : `${e.start_at ? formatDay(utcToZoned(e.start_at, tz).day) : ""} ${formatTime(e.start_at, tz)}`}
-      </span>
-      <Link href="/calendar" className="min-w-0 flex-1 truncate hover:underline">
-        {e.title}
-      </Link>
-      {e.conflicts_with?.length ? <span className="chip text-[var(--color-warn)]">Conflito</span> : null}
-    </li>
-  );
+function eventWhen(e: Occurrence, tz: string): string {
+  if (e.all_day) return e.start_date ? `${formatDay(e.start_date)} · dia todo` : "Dia todo";
+  return `${e.start_at ? formatDay(utcToZoned(e.start_at, tz).day) : ""} ${formatTime(e.start_at, tz)}`.trim();
 }
 
-function ObligationRow({ o }: { o: BriefObligation }) {
-  const tz = useTz();
-  return (
-    <li className="flex min-h-11 items-center gap-3 py-1 text-sm">
-      <span className="min-w-0 flex-1 truncate">
-        {o.topic ?? "Sem assunto"}
-        {o.contact ? <span className="muted"> · {o.contact}</span> : null}
-      </span>
-      <span className="muted text-xs">{dueLabel(o, tz)}</span>
-    </li>
-  );
+function obligationHref(o: BriefObligation): string {
+  return o.alert_id ? `/inbox?open=${o.alert_id}` : "/inbox?view=obligations";
 }
 
 export default function TodayPage() {
-  const me = useMe();
-  const q = useQuery({ queryKey: ["dashboard"], queryFn: () => api.get<Dashboard>("/dashboard"), refetchInterval: 60_000 });
+  const tz = useTz();
+  const q = useQuery({
+    queryKey: ["dashboard"],
+    queryFn: () => api.get<Dashboard>("/dashboard"),
+    refetchInterval: 60_000,
+  });
 
   if (q.isPending) return <Loading />;
   if (q.isError) return <ErrorState error={q.error} onRetry={() => void q.refetch()} />;
   const d = q.data;
+  const tasks = d.overdue_tasks.length + d.today_tasks.length;
+  const empty = [d.urgent_alerts.length ? null : "nenhum alerta importante", d.today_events.length ? null : "nenhum compromisso hoje", tasks ? null : "nenhuma tarefa para hoje"].filter(Boolean);
 
   return (
     <>
-      <PageHeader title={`Olá, ${me.display_name.split(" ")[0]}`} subtitle={<span className="first-letter:uppercase">{formatLongDay(d.date)}</span>} />
-      <p className="card mb-4 p-4 font-medium" aria-live="polite">
+      <PageHeader title="Hoje" subtitle={<span className="first-letter:uppercase">{formatLongDay(d.date)}</span>} />
+      <p className="sr-only" aria-live="polite">
         {d.headline}
       </p>
-      <div className="grid grid-cols-1 gap-4 md:grid-cols-2">
-        <Section title="Alertas importantes" count={d.urgent_alerts.length} empty="Nenhum alerta crítico ou de alta prioridade.">
-          <ul className="divide-y divide-[var(--border)]">
-            {d.urgent_alerts.map((a) => (
-              <li key={a.id} className="flex min-h-11 items-center gap-2 py-1">
-                <BandBadge band={a.band} />
-                <Link href={`/inbox?open=${a.id}`} className="min-w-0 flex-1 truncate hover:underline">
-                  {a.title}
-                </Link>
-                {a.contact ? <span className="muted min-w-0 max-w-[45%] truncate text-xs">{a.contact}</span> : null}
-              </li>
-            ))}
-          </ul>
-        </Section>
-        <Section title="Agenda de hoje" count={d.today_events.length} empty="Nenhum compromisso hoje.">
-          <ul className="divide-y divide-[var(--border)]">
-            {d.today_events.map((e) => (
-              <EventRow key={e.occurrence_key} e={e} />
-            ))}
-          </ul>
-        </Section>
-        <Section title="Atrasadas" count={d.overdue_tasks.length} empty="Nada atrasado.">
-          <ul className="divide-y divide-[var(--border)]">
-            {d.overdue_tasks.map((t) => (
-              <TaskRow key={t.id} t={t} overdue />
-            ))}
-          </ul>
-        </Section>
-        <Section title="Para hoje" count={d.today_tasks.length} empty="Nenhuma tarefa com prazo hoje.">
-          <ul className="divide-y divide-[var(--border)]">
-            {d.today_tasks.map((t) => (
-              <TaskRow key={t.id} t={t} />
-            ))}
-          </ul>
-        </Section>
-        <Section title="Promessas recentes suas" count={d.new_promises.length} empty="Nenhuma promessa nova nas últimas 24h.">
-          <div className="muted mb-1 flex items-center gap-1 text-xs">
-            <Clock3 aria-hidden className="h-3.5 w-3.5" /> Detectadas nas conversas autorizadas
-          </div>
-          <ul className="divide-y divide-[var(--border)]">
-            {d.new_promises.map((o) => (
-              <ObligationRow key={o.id} o={o} />
-            ))}
-          </ul>
-        </Section>
-        <Section title="Aguardando retorno" count={d.waiting_on_others.length} empty="Ninguém te devendo resposta.">
-          <div className="muted mb-1 flex items-center gap-1 text-xs">
-            <Hourglass aria-hidden className="h-3.5 w-3.5" /> Coisas que outras pessoas ficaram de fazer
-          </div>
-          <ul className="divide-y divide-[var(--border)]">
-            {d.waiting_on_others.map((o) => (
-              <ObligationRow key={o.id} o={o} />
-            ))}
-          </ul>
-        </Section>
+
+      <div className="mb-6 grid grid-cols-2 gap-3 md:grid-cols-4">
+        <Figure href="/tasks" label="Atrasadas" value={d.overdue_tasks.length} tone="urgent" />
+        <Figure href="/tasks" label="Para hoje" value={d.today_tasks.length} tone="accent" />
+        <Figure href="/inbox" label="Alertas não lidos" value={d.unread_alerts} />
+        <Figure href="/inbox?view=obligations" label="Aguardando retorno" value={d.waiting_on_others.length} />
       </div>
-      {d.upcoming_events.length ? (
-        <section className="card mt-4 p-4" aria-label="Próximos dias">
-          <h2 className="mb-2 flex items-center gap-2 text-base font-bold">
-            <CalendarClock aria-hidden className="h-4 w-4" /> Próximos dias
-          </h2>
-          <ul className="divide-y divide-[var(--border)]">
-            {d.upcoming_events.map((e) => (
-              <EventRow key={e.occurrence_key} e={e} />
-            ))}
-          </ul>
-        </section>
-      ) : null}
-      <p className="muted mt-4 text-xs">Atualizado {formatTime(d.as_of, d.timezone)} · resumo gerado sem IA a partir dos seus dados.</p>
+
+      <div className="grid grid-cols-1 gap-4 md:grid-cols-[minmax(0,3fr)_minmax(0,2fr)]">
+        <div className="min-w-0 space-y-4">
+          {tasks ? (
+            <Section title="Tarefas" href="/tasks" linkLabel="Todas as tarefas">
+              {d.overdue_tasks.map((t) => (
+                <TaskRow key={t.id} t={t} overdue />
+              ))}
+              {d.today_tasks.map((t) => (
+                <TaskRow key={t.id} t={t} />
+              ))}
+            </Section>
+          ) : null}
+          {d.urgent_alerts.length ? (
+            <Section title="Alertas importantes" href="/inbox" linkLabel="Abrir inbox">
+              {d.urgent_alerts.map((a) => (
+                <Row key={a.id} href={`/inbox?open=${a.id}`} title={a.title} context={a.contact} lead={<BandBadge band={a.band} />} />
+              ))}
+            </Section>
+          ) : null}
+          {d.new_promises.length ? (
+            <Section title="Você prometeu" href="/inbox?view=obligations" linkLabel="Pendências">
+              {d.new_promises.map((o) => (
+                <Row key={o.id} href={obligationHref(o)} title={o.topic ?? "Sem assunto"} context={o.contact} due={o.due_at || o.due_date ? dueLabel(o, tz) : undefined} />
+              ))}
+            </Section>
+          ) : null}
+        </div>
+
+        <div className="min-w-0 space-y-4">
+          {d.today_events.length || d.upcoming_events.length ? (
+            <Section title="Agenda" href="/calendar" linkLabel="Abrir agenda">
+              {[...d.today_events, ...d.upcoming_events].map((e) => (
+                <Row
+                  key={e.occurrence_key}
+                  href={`/calendar?event=${e.event_id}`}
+                  title={e.title}
+                  due={eventWhen(e, tz)}
+                  lead={e.conflicts_with?.length ? <span className="dot text-[var(--color-warn)]" title="Conflito de horário" /> : undefined}
+                />
+              ))}
+            </Section>
+          ) : null}
+          {d.waiting_on_others.length ? (
+            <Section title="Aguardando retorno" href="/inbox?view=obligations" linkLabel="Pendências">
+              {d.waiting_on_others.map((o) => (
+                <Row key={o.id} href={obligationHref(o)} title={o.topic ?? "Sem assunto"} context={o.contact} due={o.due_at || o.due_date ? dueLabel(o, tz) : undefined} />
+              ))}
+            </Section>
+          ) : null}
+        </div>
+      </div>
+
+      {empty.length ? <p className="muted mt-6 text-sm first-letter:uppercase">{empty.join(", ")}</p> : null}
+      <p className="muted mt-2 text-xs">Atualizado às {formatTime(d.as_of, d.timezone)}, a partir dos seus dados</p>
     </>
   );
 }

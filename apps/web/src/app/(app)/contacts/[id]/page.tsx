@@ -30,7 +30,7 @@ function EditContact({ c, onClose }: { c: Contact; onClose: () => void }) {
   const save = useMutation({
     mutationFn: () => api.patch(`/contacts/${c.id}`, { version: c.version, display_name: name.trim(), professional, priority: Number(priority), notes: notes.trim() || null }),
     onSuccess: () => {
-      toast("Contato atualizado.");
+      toast("Contato atualizado");
       void qc.invalidateQueries({ queryKey: ["contacts"] });
       onClose();
     },
@@ -85,7 +85,7 @@ function AllowDialog({ c, onClose }: { c: Contact; onClose: () => void }) {
   const allow = useMutation({
     mutationFn: () => api.post(`/contacts/${c.id}/allow`, { confirm, audio_opt_in: audio }),
     onSuccess: () => {
-      toast("Contato autorizado.");
+      toast("Contato autorizado");
       void qc.invalidateQueries({ queryKey: ["contacts"] });
       onClose();
     },
@@ -335,7 +335,7 @@ function ContactDetail() {
       void qc.invalidateQueries({ queryKey: ["contacts"] });
       void qc.invalidateQueries({ queryKey: ["alerts"] });
       if (kind === "delete") {
-        toast("Contato e dados derivados excluídos.");
+        toast("Contato e dados derivados excluídos");
         router.replace("/contacts");
       } else toast(kind === "revoke" ? "Monitoramento revogado." : "Contato bloqueado.");
     },

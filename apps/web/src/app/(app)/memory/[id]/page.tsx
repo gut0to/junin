@@ -45,7 +45,7 @@ function Editor({ m, onDone }: { m: Memory; onDone: () => void }) {
       }),
     onSuccess: () => {
       void qc.invalidateQueries({ queryKey: ["memory"] });
-      toast("Memória atualizada.");
+      toast("Memória atualizada");
       onDone();
     },
     onError: (err) => toast(errorMessage(err), "error"),
@@ -96,7 +96,7 @@ function AddLink({ m }: { m: Memory }) {
       void qc.invalidateQueries({ queryKey: ["memory"] });
       setTarget("");
       setRationale("");
-      toast("Relação criada.");
+      toast("Relação criada");
     },
     onError: (err) => toast(errorMessage(err), "error"),
   });
@@ -172,7 +172,7 @@ export default function MemoryDetailPage() {
     mutationFn: () => api.del(`/memory/${id}`),
     onSuccess: () => {
       invalidate();
-      toast("Memória excluída.");
+      toast("Memória excluída");
       router.push("/memory");
     },
     onError: (err) => toast(errorMessage(err), "error"),

@@ -1,6 +1,7 @@
 "use client";
 
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import { CheckCircle2, XCircle } from "lucide-react";
 import { useState } from "react";
 
 import { useReauth } from "@/components/reauth";
@@ -177,7 +178,7 @@ function AiSetupForm({ initial }: { initial: RuntimeSettings }) {
       ) : null}
       {result ? (
         <p role="status" className={`mb-3 text-sm font-medium ${result.ok ? "text-[var(--color-brand)]" : "text-[var(--color-urgent)]"}`}>
-          {result.ok ? "✓ " : "✗ "}
+          {result.ok ? <CheckCircle2 aria-hidden className="mr-1.5 inline h-4 w-4 align-[-3px]" strokeWidth={1.75} /> : <XCircle aria-hidden className="mr-1.5 inline h-4 w-4 align-[-3px]" strokeWidth={1.75} />}
           {result.message}
           {result.detail ? <span className="muted mt-1 block text-xs font-normal">Resposta do provedor: {result.detail}</span> : null}
         </p>
@@ -325,7 +326,7 @@ export function WaChatPicker({ onClose, connected = false }: { onClose: () => vo
   const monitor = useMutation({
     mutationFn: (chatId: string) => api.post("/integrations/whatsapp/chats/monitor", { chat_id: chatId, confirm: true }),
     onSuccess: () => {
-      toast("Conversa monitorada.");
+      toast("Conversa monitorada");
       refresh();
     },
     onError: (err) => toast(errorMessage(err), "error"),
@@ -341,7 +342,10 @@ export function WaChatPicker({ onClose, connected = false }: { onClose: () => vo
   const items = (q.data?.items ?? []).filter((c) => c.name.toLowerCase().includes(filter.trim().toLowerCase()));
   return (
     <Dialog open title="Escolher conversas para monitorar" onClose={onClose} wide>
-      {connected ? <p className="mb-2 text-sm font-semibold text-[var(--color-brand)]">✓ WhatsApp conectado!</p> : null}
+      {connected ? <p className="mb-2 text-sm font-medium text-[var(--color-accent)]">
+              <CheckCircle2 aria-hidden className="mr-1.5 inline h-4 w-4 align-[-3px]" strokeWidth={1.75} />
+              WhatsApp conectado
+            </p> : null}
       <p className="muted mb-3 text-sm">Só as conversas que você marcar são lidas e analisadas. Grupos não aparecem e nunca são coletados. Nada é enviado.</p>
       <label className="mb-3 flex min-h-11 items-start gap-3 rounded-lg bg-[var(--color-warn-soft)] p-3 text-sm">
         <input type="checkbox" className="mt-0.5 h-5 w-5 shrink-0" checked={consent} onChange={(e) => setConsent(e.target.checked)} />

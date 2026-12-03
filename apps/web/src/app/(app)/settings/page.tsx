@@ -1,6 +1,7 @@
 "use client";
 
 import { useInfiniteQuery, useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import { CheckCircle2 } from "lucide-react";
 import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
 import QRCode from "qrcode";
@@ -60,7 +61,7 @@ function PreferencesEditor({ initial }: { initial: Preferences }) {
     onSuccess: (p) => {
       qc.setQueryData(["preferences"], p);
       void qc.invalidateQueries({ queryKey: ME_KEY });
-      toast("Preferências salvas.");
+      toast("Preferências salvas");
     },
     onError: (err) => setError(err instanceof ApiError && err.status === 409 ? "As preferências mudaram em outro dispositivo. Recarregue a página." : errorMessage(err)),
   });
@@ -365,7 +366,8 @@ function WhatsAppCard({ wa }: { wa: WhatsAppStatus }) {
       {showQr && !justConnected ? <QrView onClose={() => setShowQr(false)} /> : null}
       {justConnected && monitorAll ? (
         <p role="status" className="mt-3 rounded-lg border border-[var(--color-brand)] p-3 text-sm font-medium text-[var(--color-brand)]">
-          ✓ WhatsApp conectado. Todas as conversas individuais estão sendo acompanhadas.
+          <CheckCircle2 aria-hidden className="mr-2 inline h-4 w-4 align-[-3px]" strokeWidth={1.75} />
+          WhatsApp conectado. Todas as conversas individuais estão sendo acompanhadas.
         </p>
       ) : null}
       {(showChats && !monitorAll) || (justConnected && !monitorAll) ? (
@@ -417,7 +419,7 @@ function McpTokens({ endpoint, enabled }: { endpoint: string | null; enabled: bo
     mutationFn: (id: string) => api.del(`/integrations/mcp/tokens/${id}`),
     onSuccess: () => {
       setRevoking(null);
-      toast("Token revogado.");
+      toast("Token revogado");
       void qc.invalidateQueries({ queryKey: ["mcp-tokens"] });
     },
     onError: (err) => toast(errorMessage(err), "error"),
@@ -470,8 +472,8 @@ function McpTokens({ endpoint, enabled }: { endpoint: string | null; enabled: bo
               className="btn btn-secondary"
               onClick={() =>
                 void navigator.clipboard.writeText(created).then(
-                  () => toast("Copiado."),
-                  () => toast("Não foi possível copiar; selecione e copie manualmente.", "error"),
+                  () => toast("Copiado"),
+                  () => toast("Não foi possível copiar; selecione e copie manualmente", "error"),
                 )
               }
             >

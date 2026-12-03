@@ -83,7 +83,7 @@ function EventEditor({ event, defaultDay, onClose }: { event: EventItem | null; 
   const remove = useMutation({
     mutationFn: () => api.del(`/events/${event?.id}`),
     onSuccess: () => {
-      toast("Evento excluído.");
+      toast("Evento excluído");
       invalidate();
       onClose();
     },
@@ -167,7 +167,7 @@ function OccurrenceDialog({ occ, onClose, onEdit }: { occ: Occurrence; onClose: 
   const exclude = useMutation({
     mutationFn: () => api.post(`/events/${occ.event_id}/exclude`, { version: event.data?.version, occurrence: occ.all_day ? occ.start_date : occ.start_at }),
     onSuccess: () => {
-      toast("Ocorrência cancelada.");
+      toast("Ocorrência cancelada");
       invalidate();
       onClose();
     },
@@ -297,7 +297,7 @@ function Reminders() {
     mutationFn: (r: Reminder) => api.del(`/reminders/${r.id}`),
     onSuccess: () => {
       setDeleting(null);
-      toast("Lembrete excluído.");
+      toast("Lembrete excluído");
       invalidate();
     },
     onError: (err) => toast(errorMessage(err), "error"),
@@ -305,7 +305,7 @@ function Reminders() {
   return (
     <section className="mt-6" aria-label="Lembretes">
       <div className="mb-2 flex flex-wrap items-center justify-between gap-2">
-        <h2 className="flex items-center gap-2 text-lg font-bold">
+        <h2 className="flex items-center gap-2 text-lg font-semibold">
           <BellRing aria-hidden className="h-5 w-5" /> Lembretes
         </h2>
         <div className="flex gap-2">

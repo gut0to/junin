@@ -65,7 +65,7 @@ function TaskEditor({ task, lists, onClose }: { task: Task; lists: TaskList[]; o
       });
     },
     onSuccess: () => {
-      toast("Tarefa salva.");
+      toast("Tarefa salva");
       invalidate();
       onClose();
     },
@@ -74,7 +74,7 @@ function TaskEditor({ task, lists, onClose }: { task: Task; lists: TaskList[]; o
   const remove = useMutation({
     mutationFn: () => api.del(`/tasks/${task.id}`),
     onSuccess: () => {
-      toast("Tarefa excluída.");
+      toast("Tarefa excluída");
       invalidate();
       onClose();
     },
@@ -323,7 +323,7 @@ function TaskRow({ t, onOpen }: { t: Task; onOpen: () => void }) {
       <button type="button" className="min-w-0 flex-1 text-left" onClick={onOpen}>
         <span className={`block font-medium ${t.status === "done" ? "muted line-through" : ""}`}>{t.title}</span>
         <span className="mt-0.5 flex flex-wrap items-center gap-2 text-xs">
-          {t.due_at || t.due_date ? <span className={t.overdue ? "font-semibold text-[var(--color-urgent)]" : "muted"}>{dueLabel(t, tz)}</span> : null}
+          {t.due_at || t.due_date ? <span className={`due ${t.overdue ? "text-[var(--color-urgent)]" : "muted"}`}>{dueLabel(t, tz)}</span> : null}
           {t.recurrence_rule ? (
             <span className="muted inline-flex items-center gap-1">
               <Repeat aria-hidden className="h-3 w-3" /> {describeRule(t.recurrence_rule)}

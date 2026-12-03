@@ -43,7 +43,7 @@ function ProjectEditor({ project, onClose }: { project: Project | null; onClose:
       return project ? api.patch(`/projects/${project.id}`, { version: project.version, ...payload }) : api.post("/projects", payload);
     },
     onSuccess: () => {
-      toast("Projeto salvo.");
+      toast("Projeto salvo");
       void qc.invalidateQueries({ queryKey: ["projects"] });
       onClose();
     },

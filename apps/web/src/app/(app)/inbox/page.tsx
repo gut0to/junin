@@ -278,18 +278,16 @@ function ObligationsList() {
     <>
       <ul className="space-y-2">
         {items.map((o) => (
-          <li key={o.id} className="card p-3">
-            <div className="flex flex-wrap items-center gap-2 text-xs">
-              <span className="chip">{KIND_LABEL[o.kind] ?? o.kind}</span>
-              <span className="chip">{OBLIGATION_STATUS[o.status] ?? o.status}</span>
-              <span className="muted">
-                Responsável: {ACTOR_LABEL[o.actor] ?? o.actor}
-                {o.contact_name ? ` · ${o.contact_name}` : ""}
-              </span>
+          <li key={o.id} className="card p-4">
+            <div className="flex items-start gap-3">
+              <p className="min-w-0 flex-1 font-medium">{o.topic ?? "Sem assunto"}</p>
+              {o.due_at || o.due_date ? <span className="due muted shrink-0 pt-0.5">{dueLabel(o, tz)}</span> : null}
             </div>
-            <p className="mt-1 font-medium">{o.topic ?? "Sem assunto"}</p>
-            {o.due_at || o.due_date ? <p className="muted text-xs">Prazo: {dueLabel(o, tz)}</p> : null}
-            <div className="mt-2 flex flex-wrap gap-2">
+            <p className="muted mt-1 text-xs">
+              {KIND_LABEL[o.kind] ?? o.kind} · {OBLIGATION_STATUS[o.status] ?? o.status} · {o.actor === "owner" ? "você faz" : o.actor === "contact" ? `${o.contact_name ?? "o contato"} faz` : (ACTOR_LABEL[o.actor] ?? o.actor)}
+              {o.actor !== "contact" && o.contact_name ? ` · ${o.contact_name}` : ""}
+            </p>
+            <div className="mt-3 flex flex-wrap gap-2">
               <button type="button" className="btn btn-secondary" onClick={() => setConfirming(confirming === o.id ? null : o.id)} aria-expanded={confirming === o.id}>
                 Confirmar
               </button>
@@ -388,18 +386,19 @@ function InboxInner() {
                   <ul className="space-y-2">
                     {items.map((a) => (
                       <li key={a.id}>
-                        <button type="button" onClick={() => open(a)} className={`card w-full p-3 text-left hover:border-[var(--color-accent)] ${a.state === "unread" ? "border-l-4 border-l-[var(--color-brand)]" : ""}`}>
-                          <div className="flex flex-wrap items-center gap-2">
-                            <BandBadge band={a.band} />
-                            <span className="chip">{KIND_LABEL[a.category] ?? a.category}</span>
-                            {a.needs_review ? <span className="chip text-[var(--color-warn)]">Revisar</span> : null}
-                            <span className="muted ml-auto text-xs">{relativeFromNow(a.last_event_at)}</span>
+                        <button type="button" onClick={() => open(a)} className="card w-full p-4 text-left transition-colors hover:border-[color-mix(in_srgb,var(--fg)_22%,transparent)]">
+                          <div className="flex items-start gap-3">
+                            {a.state === "unread" ? <span aria-label="Não lido" className="dot mt-2 text-[var(--color-accent)]" /> : null}
+                            <p className={`min-w-0 flex-1 ${a.state === "unread" ? "font-semibold" : "font-medium"}`}>{a.title}</p>
+                            <span className="muted shrink-0 pt-0.5 text-xs">{relativeFromNow(a.last_event_at)}</span>
                           </div>
-                          <p className={`mt-1 ${a.state === "unread" ? "font-bold" : "font-medium"}`}>{a.title}</p>
-                          <p className="muted text-xs">
-                            {a.contact_name ?? "Contato"}
-                            {a.snooze_until ? ` · adiado até ${formatDateTime(a.snooze_until, tz)}` : ""}
-                          </p>
+                          <div className={`muted mt-1.5 flex flex-wrap items-center gap-x-2 gap-y-1 text-xs ${a.state === "unread" ? "pl-5" : ""}`}>
+                            <BandBadge band={a.band} />
+                            <span>· {KIND_LABEL[a.category] ?? a.category}</span>
+                            <span>· {a.contact_name ?? "Contato"}</span>
+                            {a.needs_review ? <span className="text-[var(--color-warn)]">· Revisar</span> : null}
+                            {a.snooze_until ? <span>· adiado até {formatDateTime(a.snooze_until, tz)}</span> : null}
+                          </div>
                         </button>
                       </li>
                     ))}

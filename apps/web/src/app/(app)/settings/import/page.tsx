@@ -179,7 +179,7 @@ export default function ImportPage() {
     onSuccess: (b) => {
       setResult(b);
       setPreview(null);
-      toast("Importação concluída.");
+      toast("Importação concluída");
       void qc.invalidateQueries();
     },
     onError: (err) => setError(errorMessage(err)),

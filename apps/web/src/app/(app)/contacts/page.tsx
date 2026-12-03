@@ -122,7 +122,7 @@ export default function ContactsPage() {
               return (
                 <li key={c.id}>
                   <Link href={`/contacts/${c.id}`} className="card flex items-center gap-3 p-3 hover:border-[var(--color-accent)]">
-                    <span aria-hidden className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-[var(--color-accent-soft)] font-bold text-[var(--color-brand)]">
+                    <span aria-hidden className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-[var(--color-accent-soft)] font-semibold text-[var(--color-brand)]">
                       {c.display_name.slice(0, 1).toUpperCase()}
                     </span>
                     <span className="min-w-0 flex-1">

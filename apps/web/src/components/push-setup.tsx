@@ -72,7 +72,7 @@ export function PushSetup() {
       const existing = await reg.pushManager.getSubscription();
       const sub = existing ?? (await reg.pushManager.subscribe({ userVisibleOnly: true, applicationServerKey: b64urlToBytes(config.data.vapid_public_key) }));
       await api.post("/push/subscriptions", { endpoint: sub.endpoint, keys: { p256dh: bytesToB64url(sub.getKey("p256dh")), auth: bytesToB64url(sub.getKey("auth")) } });
-      toast("Notificações ativadas neste dispositivo.");
+      toast("Notificações ativadas neste dispositivo");
       void qc.invalidateQueries({ queryKey: ["push"] });
     } catch (err) {
       toast(errorMessage(err), "error");
@@ -99,7 +99,7 @@ export function PushSetup() {
       const reg = await navigator.serviceWorker?.getRegistration();
       const local = await reg?.pushManager.getSubscription();
       await local?.unsubscribe();
-      toast("Dispositivo removido.");
+      toast("Dispositivo removido");
       void qc.invalidateQueries({ queryKey: ["push"] });
     } catch (err) {
       toast(errorMessage(err), "error");

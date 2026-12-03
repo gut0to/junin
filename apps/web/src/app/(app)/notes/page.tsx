@@ -64,7 +64,7 @@ function NoteEditor({ note, onClose }: { note: Note | null; onClose: () => void 
       return note ? api.patch(`/notes/${note.id}`, { version: note.version, ...payload }) : api.post("/notes", payload);
     },
     onSuccess: () => {
-      toast("Nota salva.");
+      toast("Nota salva");
       invalidate();
       onClose();
     },
@@ -168,7 +168,7 @@ function NotesInner() {
   const trash = useMutation({
     mutationFn: (n: Note) => api.del(`/notes/${n.id}`),
     onSuccess: () => {
-      toast("Nota movida para a lixeira.");
+      toast("Nota movida para a lixeira");
       invalidate();
     },
     onError: (err) => toast(errorMessage(err), "error"),
@@ -176,7 +176,7 @@ function NotesInner() {
   const restore = useMutation({
     mutationFn: (n: Note) => api.post(`/notes/${n.id}/restore`),
     onSuccess: () => {
-      toast("Nota restaurada.");
+      toast("Nota restaurada");
       invalidate();
     },
     onError: (err) => toast(errorMessage(err), "error"),
@@ -185,7 +185,7 @@ function NotesInner() {
     mutationFn: (n: Note) => api.del(`/notes/${n.id}`, { purge: true }),
     onSuccess: () => {
       setPurging(null);
-      toast("Nota excluída definitivamente.");
+      toast("Nota excluída definitivamente");
       invalidate();
     },
     onError: (err) => toast(errorMessage(err), "error"),

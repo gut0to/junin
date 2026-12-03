@@ -1,15 +1,15 @@
 "use client";
 
-import { AlertTriangle, Loader2, RefreshCw, WifiOff } from "lucide-react";
+import { AlertTriangle, Loader2, RefreshCw, WifiOff, X } from "lucide-react";
 import { type ReactNode, useEffect, useId, useRef } from "react";
 
 import { ApiError, errorMessage } from "@/lib/api";
 
 export function PageHeader({ title, subtitle, actions }: { title: string; subtitle?: ReactNode; actions?: ReactNode }) {
   return (
-    <header className="mb-4 flex flex-wrap items-start justify-between gap-3">
+    <header className="mb-6 flex flex-wrap items-end justify-between gap-3">
       <div className="min-w-0">
-        <h1 className="text-2xl font-bold tracking-tight">{title}</h1>
+        <h1 className="text-[1.75rem] font-medium leading-tight tracking-[-0.01em]">{title}</h1>
         {subtitle ? <p className="muted mt-1 text-sm">{subtitle}</p> : null}
       </div>
       {actions ? <div className="flex flex-wrap items-center gap-2">{actions}</div> : null}
@@ -45,8 +45,8 @@ export function ErrorState({ error, onRetry }: { error: unknown; onRetry?: () =>
 
 export function Empty({ title, children }: { title: string; children?: ReactNode }) {
   return (
-    <div className="card p-6 text-center">
-      <p className="font-semibold">{title}</p>
+    <div className="card px-6 py-8 text-center">
+      <p className="font-medium">{title}</p>
       {children ? <div className="muted mt-1 text-sm">{children}</div> : null}
     </div>
   );
@@ -87,14 +87,14 @@ export function Dialog({ open, title, onClose, children, wide }: { open: boolean
         e.preventDefault();
         onClose();
       }}
-      className={`card m-auto w-[calc(100%-1.5rem)] p-0 text-[var(--fg)] backdrop:bg-black/40 ${wide ? "max-w-2xl" : "max-w-lg"}`}
+      className={`card m-auto w-[calc(100%-1.5rem)] rounded-2xl p-0 text-[var(--fg)] shadow-[0_16px_48px_rgb(0_0_0/0.24)] backdrop:bg-black/50 ${wide ? "max-w-2xl" : "max-w-lg"}`}
     >
       {open ? (
-        <div className="max-h-[85vh] overflow-y-auto p-5">
-          <div className="mb-4 flex items-center justify-between gap-2">
-            <h2 className="text-lg font-bold">{title}</h2>
-            <button type="button" className="btn btn-ghost" onClick={onClose} aria-label="Fechar">
-              ✕
+        <div className="max-h-[85vh] overflow-y-auto p-6">
+          <div className="mb-5 flex items-start justify-between gap-3">
+            <h2 className="pt-2 text-xl font-medium leading-snug">{title}</h2>
+            <button type="button" className="btn btn-ghost -mr-2 -mt-1 shrink-0 px-0" onClick={onClose} aria-label="Fechar">
+              <X aria-hidden className="h-5 w-5" strokeWidth={1.75} />
             </button>
           </div>
           {children}
@@ -138,16 +138,22 @@ export function ConfirmDialog({
   );
 }
 
-const BAND_STYLE: Record<string, string> = {
-  critical: "border-[var(--color-urgent)] bg-[var(--color-urgent-soft)] text-[var(--color-urgent)]",
-  high: "border-[var(--color-warn)] bg-[var(--color-warn-soft)] text-[var(--color-warn)]",
-  moderate: "border-[var(--color-accent)] bg-[var(--color-accent-soft)] text-[var(--color-brand)]",
-  low: "border-[var(--border)] muted",
+const BAND_DOT: Record<string, string> = {
+  critical: "text-[var(--color-urgent)]",
+  high: "text-[var(--color-warn)]",
+  moderate: "text-[var(--color-accent)]",
+  low: "text-[var(--fg-muted)] opacity-60",
 };
 const BAND_LABEL: Record<string, string> = { critical: "Crítico", high: "Alta", moderate: "Moderada", low: "Baixa" };
 
+/** Priority as a colored dot plus a word, so a list of them stays quiet. */
 export function BandBadge({ band }: { band: string }) {
-  return <span className={`chip ${BAND_STYLE[band] ?? ""}`}>{BAND_LABEL[band] ?? band}</span>;
+  return (
+    <span className="inline-flex items-center gap-1.5 whitespace-nowrap text-xs font-medium">
+      <span aria-hidden className={`dot ${BAND_DOT[band] ?? ""}`} />
+      {BAND_LABEL[band] ?? band}
+    </span>
+  );
 }
 
 const STATUS_TONE: Record<string, string> = {
@@ -182,20 +188,18 @@ const STATUS_LABEL: Record<string, string> = {
 
 export function StatusBadge({ status, label }: { status: string; label?: string }) {
   const tone = STATUS_TONE[status] ?? "neutral";
-  const cls =
-    tone === "ok"
-      ? "border-[var(--color-accent)] bg-[var(--color-accent-soft)] text-[var(--color-brand)]"
-      : tone === "warn"
-        ? "border-[var(--color-warn)] bg-[var(--color-warn-soft)] text-[var(--color-warn)]"
-        : tone === "bad"
-          ? "border-[var(--color-urgent)] bg-[var(--color-urgent-soft)] text-[var(--color-urgent)]"
-          : "muted";
-  return <span className={`chip ${cls}`}>{label ?? STATUS_LABEL[status] ?? status}</span>;
+  const dot = tone === "ok" ? "text-[var(--color-accent)]" : tone === "warn" ? "text-[var(--color-warn)]" : tone === "bad" ? "text-[var(--color-urgent)]" : "text-[var(--fg-muted)] opacity-60";
+  return (
+    <span className="chip">
+      <span aria-hidden className={`dot ${dot}`} />
+      {label ?? STATUS_LABEL[status] ?? status}
+    </span>
+  );
 }
 
 export function Tabs<T extends string>({ value, options, onChange, label }: { value: T; options: { value: T; label: string; count?: number }[]; onChange: (v: T) => void; label: string }) {
   return (
-    <div role="tablist" aria-label={label} className="mb-4 flex gap-1 overflow-x-auto pb-1">
+    <div role="tablist" aria-label={label} className="mb-5 flex gap-1 overflow-x-auto border-b border-[var(--border)]">
       {options.map((o) => (
         <button
           key={o.value}
@@ -203,10 +207,10 @@ export function Tabs<T extends string>({ value, options, onChange, label }: { va
           role="tab"
           aria-selected={value === o.value}
           onClick={() => onChange(o.value)}
-          className={`btn whitespace-nowrap ${value === o.value ? "btn-primary" : "btn-ghost"}`}
+          className={`-mb-px flex min-h-11 items-center gap-2 whitespace-nowrap border-b-2 px-3 text-sm font-medium transition-colors ${value === o.value ? "border-[var(--color-accent)] text-[var(--fg)]" : "muted border-transparent hover:text-[var(--fg)]"}`}
         >
           {o.label}
-          {o.count ? <span className="chip border-current">{o.count}</span> : null}
+          {o.count ? <span className="count">{o.count}</span> : null}
         </button>
       ))}
     </div>

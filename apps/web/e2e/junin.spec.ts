@@ -86,8 +86,8 @@ test.describe("signed in", () => {
   });
 
   test("today shows the deterministic briefing and navigation works", async ({ page, isMobile }) => {
-    await expect(page.getByRole("heading", { name: /Olá, Júnior/ })).toBeVisible();
-    await expect(page.getByRole("region", { name: "Alertas importantes" })).toBeVisible();
+    await expect(page.getByRole("heading", { name: "Hoje" })).toBeVisible();
+    await expect(page.getByRole("link", { name: /Alertas não lidos/ })).toBeVisible();
     await expectNamedButtons(page);
     if (isMobile) {
       const nav = page.getByRole("navigation", { name: "Navegação inferior" });
@@ -110,17 +110,20 @@ test.describe("signed in", () => {
     await expect(alertCard).toBeVisible();
     await alertCard.click();
     const dialog = page.getByRole("dialog");
-    await expect(dialog.getByText("Evidências")).toBeVisible();
-    await expect(dialog.getByText("não são executados como instruções")).toBeVisible();
+    await expect(dialog.getByRole("heading", { name: "Mensagens" })).toBeVisible();
+    await expect(dialog.getByText("nunca é tratado como instrução")).toBeVisible();
     await expect(dialog.getByText(/Análise por regras/)).toBeVisible();
-    await dialog.getByRole("button", { name: "Importante" }).click();
-    await expect(page.getByText("Obrigado pelo retorno.")).toBeVisible();
-    await dialog.getByRole("button", { name: "Resolver" }).click();
-    await expect(page.getByText("Alerta resolvido.")).toBeVisible();
+    // Rating the alert finishes the review: the dialog closes.
+    await dialog.getByRole("button", { name: "Útil" }).click();
+    await expect(page.getByText("Obrigado pelo retorno")).toBeVisible();
+    await expect(dialog).toBeHidden();
+    await alertCard.click();
+    await page.getByRole("dialog").getByRole("button", { name: "Resolver" }).click();
+    await expect(page.getByText("Alerta resolvido")).toBeVisible();
     await page.getByRole("tab", { name: "Resolvidos" }).click();
     await expect(page.getByRole("button", { name: /.+/ }).filter({ hasText: /Cobrança|Prazo|Solicitação|Reunião|Promessa/ }).first()).toBeVisible();
     await page.getByRole("tab", { name: "Pendências" }).click();
-    await expect(page.getByText(/Responsável:/).first()).toBeVisible();
+    await expect(page.getByText(/você faz|faz ·|faz$/).first()).toBeVisible();
   });
 
   test("tasks: create, edit with checklist and recurrence, complete", async ({ page }) => {
@@ -135,7 +138,7 @@ test.describe("signed in", () => {
     await dialog.getByLabel("Novo item").fill("Primeiro passo");
     await dialog.getByRole("button", { name: "Adicionar" }).click();
     await dialog.getByRole("button", { name: "Salvar" }).click();
-    await expect(page.getByText("Tarefa salva.")).toBeVisible();
+    await expect(page.getByText("Tarefa salva")).toBeVisible();
     const row = page.getByRole("listitem").filter({ hasText: title });
     await expect(row.getByText("Toda semana")).toBeVisible();
     await expect(row.getByText("0/1 itens")).toBeVisible();
@@ -151,7 +154,7 @@ test.describe("signed in", () => {
     const dialog = page.getByRole("dialog", { name: "Novo evento" });
     await dialog.getByLabel("Título").fill(title);
     await dialog.getByRole("button", { name: "Salvar" }).click();
-    await expect(page.getByText("Evento criado.")).toBeVisible();
+    await expect(page.getByText("Evento criado")).toBeVisible();
     await page.getByRole("tab", { name: "Dia" }).click();
     await page.getByRole("button", { name: "Hoje", exact: true }).click();
     await expect(page.getByRole("button", { name: new RegExp(title) })).toBeVisible();
@@ -168,14 +171,14 @@ test.describe("signed in", () => {
     await dialog.getByLabel("Texto").fill("<script>alert(1)</script> texto seguro");
     await dialog.getByLabel("Etiquetas").fill("e2e");
     await dialog.getByRole("button", { name: "Salvar" }).click();
-    await expect(page.getByText("Nota salva.")).toBeVisible();
+    await expect(page.getByText("Nota salva")).toBeVisible();
     await page.getByLabel("Buscar notas").fill(title);
     const card = page.getByRole("listitem").filter({ hasText: title });
     await expect(card.getByText("<script>alert(1)</script> texto seguro")).toBeVisible(); // rendered as text
     await card.getByRole("button", { name: "Lixeira" }).click();
     await page.getByRole("tab", { name: "Lixeira" }).click();
     await page.getByRole("listitem").filter({ hasText: title }).getByRole("button", { name: "Restaurar" }).click();
-    await expect(page.getByText("Nota restaurada.")).toBeVisible();
+    await expect(page.getByText("Nota restaurada")).toBeVisible();
   });
 
   test("contacts and global search", async ({ page }) => {
@@ -199,7 +202,7 @@ test.describe("signed in", () => {
     await page.getByRole("button", { name: "Enviar", exact: true }).click();
     await expect(page.getByText("Posso criar esta tarefa", { exact: false })).toBeVisible();
     await page.getByRole("button", { name: "Confirmar" }).click();
-    await expect(page.getByText("Executada.")).toBeVisible();
+    await expect(page.getByText("Executada")).toBeVisible();
     await page.goto("/tasks");
     await expect(page.getByText(title)).toBeVisible();
   });
@@ -216,7 +219,7 @@ test.describe("signed in", () => {
     await dialog.getByLabel("Título").fill(`Logística ${id}`);
     await dialog.getByLabel("Texto").fill(`Ver [[O fornecedor ${id} entrega às sextas]] e [[Ainda não escrita ${id}]].`);
     await dialog.getByRole("button", { name: "Salvar" }).click();
-    await expect(page.getByText("Memória salva.")).toBeVisible();
+    await expect(page.getByText("Memória salva")).toBeVisible();
     await page.getByLabel("Buscar memórias").fill(`Logística ${id}`);
     await page.getByRole("link", { name: new RegExp(`Logística ${id}`) }).click();
     await page.waitForURL(/\/memory\/[0-9a-f-]+$/);
@@ -240,7 +243,7 @@ test.describe("signed in", () => {
     const confirm = page.getByRole("button", { name: "Confirmar importação" });
     if (await confirm.isEnabled()) {
       await confirm.click();
-      await expect(page.getByText("Importação concluída.")).toBeVisible();
+      await expect(page.getByText("Importação concluída")).toBeVisible();
     } else {
       await expect(page.getByText(/duplicada/)).toBeVisible(); // second project: same file already imported
     }
@@ -292,7 +295,7 @@ test.describe("signed in", () => {
     await dialog.getByLabel("Data").fill("2027-01-15");
     await dialog.getByLabel("Hora").fill("09:30");
     await dialog.getByRole("button", { name: "Salvar" }).click();
-    await expect(page.getByText("Lembrete agendado.")).toBeVisible();
+    await expect(page.getByText("Lembrete agendado")).toBeVisible();
     await page.goto("/calendar");
     await expect(page.getByText(subject)).toBeVisible();
   });

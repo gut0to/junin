@@ -72,7 +72,7 @@ export default function LoginPage() {
       <div className="mb-6 flex items-center gap-3">
         <img src="/icons/icon.svg" alt="" width={44} height={44} />
         <div>
-          <h1 className="text-2xl font-bold">Junin</h1>
+          <h1 className="text-2xl font-semibold">Junin</h1>
           <p className="muted text-sm">Entre para ver seu dia.</p>
         </div>
       </div>

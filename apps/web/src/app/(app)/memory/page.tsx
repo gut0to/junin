@@ -36,7 +36,7 @@ function NewMemory({ open, onClose }: { open: boolean; onClose: () => void }) {
       }),
     onSuccess: () => {
       void qc.invalidateQueries({ queryKey: ["memory"] });
-      toast("Memória salva.");
+      toast("Memória salva");
       setTitle("");
       setBody("");
       setTags("");

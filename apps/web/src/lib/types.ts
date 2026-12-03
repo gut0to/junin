@@ -69,6 +69,8 @@ export interface BriefTask {
 
 export interface BriefObligation {
   id: string;
+  /** The alert this came from, so the row can open it. */
+  alert_id?: string | null;
   topic: string | null;
   kind: string;
   status: string;

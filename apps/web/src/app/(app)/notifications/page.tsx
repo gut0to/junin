@@ -65,7 +65,7 @@ export default function NotificationsPage() {
               <li key={n.id} className={`card p-3 ${n.read_at ? "" : "border-l-4 border-l-[var(--color-brand)]"}`}>
                 <div className="flex flex-wrap items-start justify-between gap-2">
                   <div className="min-w-0">
-                    <p className={n.read_at ? "font-medium" : "font-bold"}>{n.title}</p>
+                    <p className={n.read_at ? "font-medium" : "font-semibold"}>{n.title}</p>
                     {n.body ? <p className="muted text-sm">{n.body}</p> : null}
                     <p className="muted mt-1 text-xs">{formatDateTime(n.created_at, tz)}</p>
                   </div>
