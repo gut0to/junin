@@ -3,6 +3,7 @@
 import { useQuery } from "@tanstack/react-query";
 import {
   Bell,
+  Brain,
   Bot,
   CalendarDays,
   CheckSquare,
@@ -37,6 +38,7 @@ const NAV = [
   { href: "/tasks", label: "Tarefas", icon: CheckSquare },
   { href: "/calendar", label: "Agenda", icon: CalendarDays },
   { href: "/notes", label: "Notas", icon: NotebookPen },
+  { href: "/memory", label: "Memória", icon: Brain },
   { href: "/contacts", label: "Contatos", icon: Users },
   { href: "/projects", label: "Projetos", icon: FolderKanban },
   { href: "/search", label: "Busca", icon: Search },

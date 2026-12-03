@@ -105,7 +105,7 @@ export default function AssistantPage() {
         title="Assistente"
         subtitle={
           <span className="flex flex-wrap items-center gap-2">
-            Consulta seus dados e propõe ações; nada é criado sem sua confirmação. {view ? <StatusBadge status={view.engine} /> : null}
+            Consulta seus dados e propõe ações; nada é criado sem sua confirmação. Só anotações de memória são gravadas direto, como hipótese para você revisar. {view ? <StatusBadge status={view.engine} /> : null}
           </span>
         }
         actions={

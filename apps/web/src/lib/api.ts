@@ -105,6 +105,26 @@ export async function request<T>(path: string, opts: RequestOptions = {}): Promi
   return data as T;
 }
 
+/** GET a binary download (e.g. a .zip). Errors still come back as problem+json. */
+export async function requestBlob(path: string): Promise<Blob> {
+  let resp: Response;
+  try {
+    resp = await fetch(`${API_PREFIX}${path}`, { method: "GET", credentials: "same-origin", cache: "no-store" });
+  } catch {
+    throw new ApiError(0, "network_error", "Sem conexão com o servidor. Verifique a internet e tente novamente.");
+  }
+  if (!resp.ok) {
+    let p: { code?: string; detail?: string; request_id?: string } = {};
+    try {
+      p = (await resp.json()) as typeof p;
+    } catch {
+      p = {};
+    }
+    throw new ApiError(resp.status, p.code ?? "http_error", p.detail ?? "Não foi possível concluir a operação.", [], p.request_id);
+  }
+  return resp.blob();
+}
+
 export const api = {
   get: <T>(path: string, query?: Query, signal?: AbortSignal) => request<T>(path, { method: "GET", query, signal }),
   post: <T>(path: string, json?: unknown) => request<T>(path, { method: "POST", json: json ?? {} }),

@@ -1080,8 +1080,8 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        /** Get Memory */
-        get: operations["get_memory_api_v1_memory_get"];
+        /** List Memory */
+        get: operations["list_memory_api_v1_memory_get"];
         put?: never;
         /** Post Memory */
         post: operations["post_memory_api_v1_memory_post"];
@@ -1091,7 +1091,97 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/api/v1/memory/{fact_id}": {
+    "/api/v1/memory/counts": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Memory Counts */
+        get: operations["memory_counts_api_v1_memory_counts_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/memory/graph": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Memory Graph */
+        get: operations["memory_graph_api_v1_memory_graph_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/memory/export": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Memory Export
+         * @description Obsidian vault (.zip). Personal data: requires recent re-authentication.
+         */
+        get: operations["memory_export_api_v1_memory_export_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/memory/{memory_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Get Memory */
+        get: operations["get_memory_api_v1_memory__memory_id__get"];
+        put?: never;
+        post?: never;
+        /** Delete Memory */
+        delete: operations["delete_memory_api_v1_memory__memory_id__delete"];
+        options?: never;
+        head?: never;
+        /** Patch Memory */
+        patch: operations["patch_memory_api_v1_memory__memory_id__patch"];
+        trace?: never;
+    };
+    "/api/v1/memory/{memory_id}/links": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Post Link */
+        post: operations["post_link_api_v1_memory__memory_id__links_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/memory/{memory_id}/links/{link_id}": {
         parameters: {
             query?: never;
             header?: never;
@@ -1101,12 +1191,11 @@ export interface paths {
         get?: never;
         put?: never;
         post?: never;
-        /** Delete Memory */
-        delete: operations["delete_memory_api_v1_memory__fact_id__delete"];
+        /** Delete Link */
+        delete: operations["delete_link_api_v1_memory__memory_id__links__link_id__delete"];
         options?: never;
         head?: never;
-        /** Patch Memory */
-        patch: operations["patch_memory_api_v1_memory__fact_id__patch"];
+        patch?: never;
         trace?: never;
     };
     "/api/v1/search": {
@@ -1953,6 +2042,26 @@ export interface components {
             /** Confirm Text */
             confirm_text: string;
         };
+        /** EdgeOut */
+        EdgeOut: {
+            /**
+             * Id
+             * Format: uuid
+             */
+            id: string;
+            /**
+             * Type
+             * @enum {string}
+             */
+            type: "supports" | "contradicts" | "depends_on" | "related_to";
+            /** Label */
+            label: string;
+            /** Rationale */
+            rationale: string | null;
+            /** Origin */
+            origin: string;
+            memory: components["schemas"]["LinkRef"];
+        };
         /** EventIn */
         EventIn: {
             /** Title */
@@ -2103,10 +2212,68 @@ export interface components {
             /** Correction */
             correction?: string | null;
         };
+        /** GraphOut */
+        GraphOut: {
+            /** Nodes */
+            nodes: {
+                [key: string]: unknown;
+            }[];
+            /** Edges */
+            edges: {
+                [key: string]: unknown;
+            }[];
+            /** Truncated */
+            truncated: boolean;
+        };
         /** HTTPValidationError */
         HTTPValidationError: {
             /** Detail */
             detail?: components["schemas"]["ValidationError"][];
+        };
+        /** HistoryItem */
+        HistoryItem: {
+            /**
+             * Id
+             * Format: uuid
+             */
+            id: string;
+            /** Title */
+            title: string;
+            /**
+             * Status
+             * @enum {string}
+             */
+            status: "inferred" | "confirmed" | "rejected" | "superseded";
+            /**
+             * Updated At
+             * Format: date-time
+             */
+            updated_at: string;
+        };
+        /** LinkIn */
+        LinkIn: {
+            /**
+             * Target Id
+             * Format: uuid
+             */
+            target_id: string;
+            /**
+             * Type
+             * @default related_to
+             * @enum {string}
+             */
+            type: "supports" | "contradicts" | "depends_on" | "related_to";
+            /** Rationale */
+            rationale?: string | null;
+        };
+        /** LinkRef */
+        LinkRef: {
+            /** Id */
+            id: string | null;
+            /** Title */
+            title: string | null;
+            /** Status */
+            status?: string | null;
         };
         /** ListIn */
         ListIn: {
@@ -2196,14 +2363,60 @@ export interface components {
              */
             session_expires_at: string;
         };
+        /** MemoryCounts */
+        MemoryCounts: {
+            /** Confirmed */
+            confirmed: number;
+            /** Inferred */
+            inferred: number;
+        };
+        /** MemoryDetail */
+        MemoryDetail: {
+            memory: components["schemas"]["MemoryOut"];
+            /** Outgoing */
+            outgoing: components["schemas"]["EdgeOut"][];
+            /** Incoming */
+            incoming: components["schemas"]["EdgeOut"][];
+            /** Wikilinks */
+            wikilinks: components["schemas"]["WikiLinkOut"][];
+            /** Backlinks */
+            backlinks: components["schemas"]["LinkRef"][];
+            /** History */
+            history: components["schemas"]["HistoryItem"][];
+            /** Evidence */
+            evidence: components["schemas"]["MemoryEvidence"][];
+        };
+        /** MemoryEvidence */
+        MemoryEvidence: {
+            /** Excerpt */
+            excerpt: string | null;
+            /** Message Id */
+            message_id: string | null;
+            /** Note Id */
+            note_id: string | null;
+            /** Source Timestamp */
+            source_timestamp: string | null;
+        };
         /** MemoryIn */
         MemoryIn: {
-            /** Fact */
-            fact: string;
+            /** Title */
+            title: string;
+            /** Body */
+            body: string;
+            /**
+             * Kind
+             * @default fact
+             * @enum {string}
+             */
+            kind: "fact" | "decision" | "preference" | "lesson" | "person" | "commitment";
+            /** Tags */
+            tags?: string[];
             /** Contact Id */
             contact_id?: string | null;
             /** Project Id */
             project_id?: string | null;
+            /** Supersedes Id */
+            supersedes_id?: string | null;
         };
         /** MemoryOut */
         MemoryOut: {
@@ -2212,16 +2425,34 @@ export interface components {
              * Format: uuid
              */
             id: string;
+            /** Title */
+            title: string;
+            /** Body */
+            body: string;
+            /**
+             * Kind
+             * @enum {string}
+             */
+            kind: "fact" | "decision" | "preference" | "lesson" | "person" | "commitment";
+            /** Tags */
+            tags: string[];
+            /**
+             * Status
+             * @enum {string}
+             */
+            status: "inferred" | "confirmed" | "rejected" | "superseded";
+            /** Origin */
+            origin: string;
             /** Contact Id */
             contact_id: string | null;
             /** Project Id */
             project_id: string | null;
-            /** Fact */
-            fact: string;
             /** Source Type */
             source_type: string;
             /** Source Id */
             source_id: string | null;
+            /** Supersedes Id */
+            supersedes_id: string | null;
             /** Confidence */
             confidence: number;
             /**
@@ -2231,8 +2462,16 @@ export interface components {
             observed_at: string;
             /** Expires At */
             expires_at: string | null;
-            /** Status */
-            status: string;
+            /**
+             * Created At
+             * Format: date-time
+             */
+            created_at: string;
+            /**
+             * Updated At
+             * Format: date-time
+             */
+            updated_at: string;
             /** User Override */
             user_override: boolean;
             /** Version */
@@ -2242,8 +2481,14 @@ export interface components {
         MemoryPatch: {
             /** Version */
             version: number;
-            /** Fact */
-            fact?: string | null;
+            /** Title */
+            title?: string | null;
+            /** Body */
+            body?: string | null;
+            /** Kind */
+            kind?: ("fact" | "decision" | "preference" | "lesson" | "person" | "commitment") | null;
+            /** Tags */
+            tags?: string[] | null;
             /** Status */
             status?: ("confirmed" | "rejected" | "inferred") | null;
         };
@@ -3012,6 +3257,13 @@ export interface components {
         VersionIn: {
             /** Version */
             version: number;
+        };
+        /** WikiLinkOut */
+        WikiLinkOut: {
+            /** Title */
+            title: string;
+            /** Id */
+            id: string | null;
         };
         /** SnoozeIn */
         junin__modules__inbox__SnoozeIn: {
@@ -5642,11 +5894,16 @@ export interface operations {
             };
         };
     };
-    get_memory_api_v1_memory_get: {
+    list_memory_api_v1_memory_get: {
         parameters: {
             query?: {
+                q?: string | null;
+                status?: ("inferred" | "confirmed" | "rejected" | "superseded") | null;
+                kind?: ("fact" | "decision" | "preference" | "lesson" | "person" | "commitment") | null;
+                tag?: string | null;
                 contact_id?: string | null;
-                status?: string | null;
+                project_id?: string | null;
+                limit?: number;
             };
             header?: never;
             path?: never;
@@ -5707,12 +5964,116 @@ export interface operations {
             };
         };
     };
-    delete_memory_api_v1_memory__fact_id__delete: {
+    memory_counts_api_v1_memory_counts_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["MemoryCounts"];
+                };
+            };
+        };
+    };
+    memory_graph_api_v1_memory_graph_get: {
+        parameters: {
+            query?: {
+                center?: string | null;
+                depth?: number;
+                include_hypotheses?: boolean;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["GraphOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    memory_export_api_v1_memory_export_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": unknown;
+                };
+            };
+        };
+    };
+    get_memory_api_v1_memory__memory_id__get: {
         parameters: {
             query?: never;
             header?: never;
             path: {
-                fact_id: string;
+                memory_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["MemoryDetail"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    delete_memory_api_v1_memory__memory_id__delete: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                memory_id: string;
             };
             cookie?: never;
         };
@@ -5736,12 +6097,12 @@ export interface operations {
             };
         };
     };
-    patch_memory_api_v1_memory__fact_id__patch: {
+    patch_memory_api_v1_memory__memory_id__patch: {
         parameters: {
             query?: never;
             header?: never;
             path: {
-                fact_id: string;
+                memory_id: string;
             };
             cookie?: never;
         };
@@ -5759,6 +6120,71 @@ export interface operations {
                 content: {
                     "application/json": components["schemas"]["MemoryOut"];
                 };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    post_link_api_v1_memory__memory_id__links_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                memory_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["LinkIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["EdgeOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    delete_link_api_v1_memory__memory_id__links__link_id__delete: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                memory_id: string;
+                link_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
             };
             /** @description Validation Error */
             422: {

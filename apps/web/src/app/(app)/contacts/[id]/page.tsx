@@ -6,6 +6,7 @@ import Link from "next/link";
 import { useParams, useRouter, useSearchParams } from "next/navigation";
 import { type FormEvent, Suspense, useState } from "react";
 
+import { MemoryStatus } from "@/components/memory-meta";
 import { useReauth } from "@/components/reauth";
 import { useToast } from "@/components/toast";
 import { ConfirmDialog, Dialog, ErrorState, Field, LoadMore, Loading, PageHeader, StatusBadge, Tabs } from "@/components/ui";
@@ -150,14 +151,20 @@ function Messages({ c }: { c: Contact }) {
   );
 }
 
+/** A short note title from the first sentence of the fact (the API requires one). */
+function memoryTitle(text: string): string {
+  const first = text.trim().split(/(?<=[.!?])\s/)[0] ?? text.trim();
+  return first.length > 80 ? `${first.slice(0, 79).trimEnd()}…` : first.replace(/[.!?]+$/, "");
+}
+
 function MemoryTab({ c }: { c: Contact }) {
   const qc = useQueryClient();
   const toast = useToast();
   const [fact, setFact] = useState("");
   const q = useQuery({ queryKey: ["memory", c.id], queryFn: () => api.get<Memory[]>("/memory", { contact_id: c.id }) });
-  const invalidate = () => void qc.invalidateQueries({ queryKey: ["memory", c.id] });
+  const invalidate = () => void qc.invalidateQueries({ queryKey: ["memory"] });
   const add = useMutation({
-    mutationFn: () => api.post("/memory", { fact: fact.trim(), contact_id: c.id }),
+    mutationFn: () => api.post("/memory", { title: memoryTitle(fact), body: fact.trim(), kind: "fact", contact_id: c.id }),
     onSuccess: () => {
       setFact("");
       invalidate();
@@ -200,8 +207,10 @@ function MemoryTab({ c }: { c: Contact }) {
         <ul className="space-y-2">
           {q.data.map((m) => (
             <li key={m.id} className="card flex flex-wrap items-center gap-2 p-2 text-sm">
-              <span className="min-w-0 flex-1">{m.fact}</span>
-              <StatusBadge status={m.status === "confirmed" ? "ok" : m.status === "rejected" ? "error" : "pending"} label={m.status === "confirmed" ? "Confirmado" : m.status === "rejected" ? "Rejeitado" : "Inferido"} />
+              <Link href={`/memory/${m.id}`} className="min-w-0 flex-1 break-words hover:underline">
+                {m.title === m.body ? m.body : <><span className="font-medium">{m.title}</span> <span className="muted">{m.body}</span></>}
+              </Link>
+              <MemoryStatus m={m} />
               {m.status === "inferred" ? (
                 <>
                   <button type="button" className="btn btn-ghost" onClick={() => setStatus.mutate({ id: m.id, version: m.version, status: "confirmed" })}>
@@ -212,7 +221,7 @@ function MemoryTab({ c }: { c: Contact }) {
                   </button>
                 </>
               ) : null}
-              <button type="button" className="btn btn-ghost" aria-label={`Excluir fato: ${m.fact}`} onClick={() => remove.mutate(m.id)}>
+              <button type="button" className="btn btn-ghost" aria-label={`Excluir fato: ${m.title}`} onClick={() => remove.mutate(m.id)}>
                 <Trash2 aria-hidden className="h-4 w-4" />
               </button>
             </li>

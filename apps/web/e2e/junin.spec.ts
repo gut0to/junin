@@ -204,6 +204,32 @@ test.describe("signed in", () => {
     await expect(page.getByText(title)).toBeVisible();
   });
 
+  test("memory: assistant notes, wikilinks, backlinks and graph", async ({ page }) => {
+    const id = uid();
+    await page.goto("/assistant");
+    await page.getByLabel("Mensagem para o assistente").fill(`Lembre que o fornecedor ${id} entrega às sextas`);
+    await page.getByRole("button", { name: "Enviar", exact: true }).click();
+    await expect(page.getByText(/Anotado na memória/)).toBeVisible();
+    await page.goto("/memory");
+    await page.getByRole("button", { name: "Nova memória" }).click();
+    const dialog = page.getByRole("dialog", { name: "Nova memória" });
+    await dialog.getByLabel("Título").fill(`Logística ${id}`);
+    await dialog.getByLabel("Texto").fill(`Ver [[O fornecedor ${id} entrega às sextas]] e [[Ainda não escrita ${id}]].`);
+    await dialog.getByRole("button", { name: "Salvar" }).click();
+    await expect(page.getByText("Memória salva.")).toBeVisible();
+    await page.getByLabel("Buscar memórias").fill(`Logística ${id}`);
+    await page.getByRole("link", { name: new RegExp(`Logística ${id}`) }).click();
+    await page.waitForURL(/\/memory\/[0-9a-f-]+$/);
+    await expect(page.getByTitle("Memória ainda não escrita")).toHaveText(`Ainda não escrita ${id}`);
+    await page.getByRole("article").getByRole("link", { name: `O fornecedor ${id} entrega às sextas` }).click();
+    await page.waitForURL(/\/memory\/[0-9a-f-]+$/);
+    await expect(page.getByRole("link", { name: `Logística ${id}` }).first()).toBeVisible(); // backlink
+    await expect(page.getByRole("img", { name: /Grafo com 2 memórias/ })).toBeVisible();
+    await page.goto("/memory");
+    await page.getByRole("tab", { name: /Grafo/ }).click();
+    await expect(page.getByRole("img", { name: /Grafo com \d+ memórias/ })).toBeVisible();
+  });
+
   test("import the suggested CSV with preview and confirmation", async ({ page }) => {
     await page.goto("/settings/import");
     await page.getByLabel("Arquivo").setInputFiles(path.resolve(process.cwd(), "../../fixtures/mindlist-import.csv"));

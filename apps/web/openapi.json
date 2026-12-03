@@ -4039,11 +4039,91 @@
   "/api/v1/memory": {
    "get": {
     "tags": [
-     "inbox"
+     "memory"
     ],
-    "summary": "Get Memory",
-    "operationId": "get_memory_api_v1_memory_get",
+    "summary": "List Memory",
+    "operationId": "list_memory_api_v1_memory_get",
     "parameters": [
+     {
+      "name": "q",
+      "in": "query",
+      "required": false,
+      "schema": {
+       "anyOf": [
+        {
+         "type": "string",
+         "maxLength": 200
+        },
+        {
+         "type": "null"
+        }
+       ],
+       "title": "Q"
+      }
+     },
+     {
+      "name": "status",
+      "in": "query",
+      "required": false,
+      "schema": {
+       "anyOf": [
+        {
+         "enum": [
+          "inferred",
+          "confirmed",
+          "rejected",
+          "superseded"
+         ],
+         "type": "string"
+        },
+        {
+         "type": "null"
+        }
+       ],
+       "title": "Status"
+      }
+     },
+     {
+      "name": "kind",
+      "in": "query",
+      "required": false,
+      "schema": {
+       "anyOf": [
+        {
+         "enum": [
+          "fact",
+          "decision",
+          "preference",
+          "lesson",
+          "person",
+          "commitment"
+         ],
+         "type": "string"
+        },
+        {
+         "type": "null"
+        }
+       ],
+       "title": "Kind"
+      }
+     },
+     {
+      "name": "tag",
+      "in": "query",
+      "required": false,
+      "schema": {
+       "anyOf": [
+        {
+         "type": "string",
+         "maxLength": 60
+        },
+        {
+         "type": "null"
+        }
+       ],
+       "title": "Tag"
+      }
+     },
      {
       "name": "contact_id",
       "in": "query",
@@ -4062,19 +4142,32 @@
       }
      },
      {
-      "name": "status",
+      "name": "project_id",
       "in": "query",
       "required": false,
       "schema": {
        "anyOf": [
         {
-         "type": "string"
+         "type": "string",
+         "format": "uuid"
         },
         {
          "type": "null"
         }
        ],
-       "title": "Status"
+       "title": "Project Id"
+      }
+     },
+     {
+      "name": "limit",
+      "in": "query",
+      "required": false,
+      "schema": {
+       "type": "integer",
+       "maximum": 200,
+       "minimum": 1,
+       "default": 100,
+       "title": "Limit"
       }
      }
     ],
@@ -4088,7 +4181,7 @@
          "items": {
           "$ref": "#/components/schemas/MemoryOut"
          },
-         "title": "Response Get Memory Api V1 Memory Get"
+         "title": "Response List Memory Api V1 Memory Get"
         }
        }
       }
@@ -4107,7 +4200,7 @@
    },
    "post": {
     "tags": [
-     "inbox"
+     "memory"
     ],
     "summary": "Post Memory",
     "operationId": "post_memory_api_v1_memory_post",
@@ -4145,22 +4238,176 @@
     }
    }
   },
-  "/api/v1/memory/{fact_id}": {
-   "patch": {
+  "/api/v1/memory/counts": {
+   "get": {
     "tags": [
-     "inbox"
+     "memory"
     ],
-    "summary": "Patch Memory",
-    "operationId": "patch_memory_api_v1_memory__fact_id__patch",
+    "summary": "Memory Counts",
+    "operationId": "memory_counts_api_v1_memory_counts_get",
+    "responses": {
+     "200": {
+      "description": "Successful Response",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/MemoryCounts"
+        }
+       }
+      }
+     }
+    }
+   }
+  },
+  "/api/v1/memory/graph": {
+   "get": {
+    "tags": [
+     "memory"
+    ],
+    "summary": "Memory Graph",
+    "operationId": "memory_graph_api_v1_memory_graph_get",
     "parameters": [
      {
-      "name": "fact_id",
+      "name": "center",
+      "in": "query",
+      "required": false,
+      "schema": {
+       "anyOf": [
+        {
+         "type": "string",
+         "format": "uuid"
+        },
+        {
+         "type": "null"
+        }
+       ],
+       "title": "Center"
+      }
+     },
+     {
+      "name": "depth",
+      "in": "query",
+      "required": false,
+      "schema": {
+       "type": "integer",
+       "maximum": 3,
+       "minimum": 1,
+       "default": 2,
+       "title": "Depth"
+      }
+     },
+     {
+      "name": "include_hypotheses",
+      "in": "query",
+      "required": false,
+      "schema": {
+       "type": "boolean",
+       "default": true,
+       "title": "Include Hypotheses"
+      }
+     }
+    ],
+    "responses": {
+     "200": {
+      "description": "Successful Response",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/GraphOut"
+        }
+       }
+      }
+     },
+     "422": {
+      "description": "Validation Error",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      }
+     }
+    }
+   }
+  },
+  "/api/v1/memory/export": {
+   "get": {
+    "tags": [
+     "memory"
+    ],
+    "summary": "Memory Export",
+    "description": "Obsidian vault (.zip). Personal data: requires recent re-authentication.",
+    "operationId": "memory_export_api_v1_memory_export_get",
+    "responses": {
+     "200": {
+      "description": "Successful Response",
+      "content": {
+       "application/json": {
+        "schema": {}
+       }
+      }
+     }
+    }
+   }
+  },
+  "/api/v1/memory/{memory_id}": {
+   "get": {
+    "tags": [
+     "memory"
+    ],
+    "summary": "Get Memory",
+    "operationId": "get_memory_api_v1_memory__memory_id__get",
+    "parameters": [
+     {
+      "name": "memory_id",
       "in": "path",
       "required": true,
       "schema": {
        "type": "string",
        "format": "uuid",
-       "title": "Fact Id"
+       "title": "Memory Id"
+      }
+     }
+    ],
+    "responses": {
+     "200": {
+      "description": "Successful Response",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/MemoryDetail"
+        }
+       }
+      }
+     },
+     "422": {
+      "description": "Validation Error",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      }
+     }
+    }
+   },
+   "patch": {
+    "tags": [
+     "memory"
+    ],
+    "summary": "Patch Memory",
+    "operationId": "patch_memory_api_v1_memory__memory_id__patch",
+    "parameters": [
+     {
+      "name": "memory_id",
+      "in": "path",
+      "required": true,
+      "schema": {
+       "type": "string",
+       "format": "uuid",
+       "title": "Memory Id"
       }
      }
     ],
@@ -4199,19 +4446,118 @@
    },
    "delete": {
     "tags": [
-     "inbox"
+     "memory"
     ],
     "summary": "Delete Memory",
-    "operationId": "delete_memory_api_v1_memory__fact_id__delete",
+    "operationId": "delete_memory_api_v1_memory__memory_id__delete",
     "parameters": [
      {
-      "name": "fact_id",
+      "name": "memory_id",
       "in": "path",
       "required": true,
       "schema": {
        "type": "string",
        "format": "uuid",
-       "title": "Fact Id"
+       "title": "Memory Id"
+      }
+     }
+    ],
+    "responses": {
+     "204": {
+      "description": "Successful Response"
+     },
+     "422": {
+      "description": "Validation Error",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      }
+     }
+    }
+   }
+  },
+  "/api/v1/memory/{memory_id}/links": {
+   "post": {
+    "tags": [
+     "memory"
+    ],
+    "summary": "Post Link",
+    "operationId": "post_link_api_v1_memory__memory_id__links_post",
+    "parameters": [
+     {
+      "name": "memory_id",
+      "in": "path",
+      "required": true,
+      "schema": {
+       "type": "string",
+       "format": "uuid",
+       "title": "Memory Id"
+      }
+     }
+    ],
+    "requestBody": {
+     "required": true,
+     "content": {
+      "application/json": {
+       "schema": {
+        "$ref": "#/components/schemas/LinkIn"
+       }
+      }
+     }
+    },
+    "responses": {
+     "201": {
+      "description": "Successful Response",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/EdgeOut"
+        }
+       }
+      }
+     },
+     "422": {
+      "description": "Validation Error",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      }
+     }
+    }
+   }
+  },
+  "/api/v1/memory/{memory_id}/links/{link_id}": {
+   "delete": {
+    "tags": [
+     "memory"
+    ],
+    "summary": "Delete Link",
+    "operationId": "delete_link_api_v1_memory__memory_id__links__link_id__delete",
+    "parameters": [
+     {
+      "name": "memory_id",
+      "in": "path",
+      "required": true,
+      "schema": {
+       "type": "string",
+       "format": "uuid",
+       "title": "Memory Id"
+      }
+     },
+     {
+      "name": "link_id",
+      "in": "path",
+      "required": true,
+      "schema": {
+       "type": "string",
+       "format": "uuid",
+       "title": "Link Id"
       }
      }
     ],
@@ -6455,6 +6801,57 @@
     ],
     "title": "DeleteIn"
    },
+   "EdgeOut": {
+    "properties": {
+     "id": {
+      "type": "string",
+      "format": "uuid",
+      "title": "Id"
+     },
+     "type": {
+      "type": "string",
+      "enum": [
+       "supports",
+       "contradicts",
+       "depends_on",
+       "related_to"
+      ],
+      "title": "Type"
+     },
+     "label": {
+      "type": "string",
+      "title": "Label"
+     },
+     "rationale": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Rationale"
+     },
+     "origin": {
+      "type": "string",
+      "title": "Origin"
+     },
+     "memory": {
+      "$ref": "#/components/schemas/LinkRef"
+     }
+    },
+    "type": "object",
+    "required": [
+     "id",
+     "type",
+     "label",
+     "rationale",
+     "origin",
+     "memory"
+    ],
+    "title": "EdgeOut"
+   },
    "EventIn": {
     "properties": {
      "title": {
@@ -7073,6 +7470,37 @@
     ],
     "title": "FeedbackIn"
    },
+   "GraphOut": {
+    "properties": {
+     "nodes": {
+      "items": {
+       "additionalProperties": true,
+       "type": "object"
+      },
+      "type": "array",
+      "title": "Nodes"
+     },
+     "edges": {
+      "items": {
+       "additionalProperties": true,
+       "type": "object"
+      },
+      "type": "array",
+      "title": "Edges"
+     },
+     "truncated": {
+      "type": "boolean",
+      "title": "Truncated"
+     }
+    },
+    "type": "object",
+    "required": [
+     "nodes",
+     "edges",
+     "truncated"
+    ],
+    "title": "GraphOut"
+   },
    "HTTPValidationError": {
     "properties": {
      "detail": {
@@ -7085,6 +7513,123 @@
     },
     "type": "object",
     "title": "HTTPValidationError"
+   },
+   "HistoryItem": {
+    "properties": {
+     "id": {
+      "type": "string",
+      "format": "uuid",
+      "title": "Id"
+     },
+     "title": {
+      "type": "string",
+      "title": "Title"
+     },
+     "status": {
+      "type": "string",
+      "enum": [
+       "inferred",
+       "confirmed",
+       "rejected",
+       "superseded"
+      ],
+      "title": "Status"
+     },
+     "updated_at": {
+      "type": "string",
+      "format": "date-time",
+      "title": "Updated At"
+     }
+    },
+    "type": "object",
+    "required": [
+     "id",
+     "title",
+     "status",
+     "updated_at"
+    ],
+    "title": "HistoryItem"
+   },
+   "LinkIn": {
+    "properties": {
+     "target_id": {
+      "type": "string",
+      "format": "uuid",
+      "title": "Target Id"
+     },
+     "type": {
+      "type": "string",
+      "enum": [
+       "supports",
+       "contradicts",
+       "depends_on",
+       "related_to"
+      ],
+      "title": "Type",
+      "default": "related_to"
+     },
+     "rationale": {
+      "anyOf": [
+       {
+        "type": "string",
+        "maxLength": 300
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Rationale"
+     }
+    },
+    "type": "object",
+    "required": [
+     "target_id"
+    ],
+    "title": "LinkIn"
+   },
+   "LinkRef": {
+    "properties": {
+     "id": {
+      "anyOf": [
+       {
+        "type": "string",
+        "format": "uuid"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Id"
+     },
+     "title": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Title"
+     },
+     "status": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Status"
+     }
+    },
+    "type": "object",
+    "required": [
+     "id",
+     "title"
+    ],
+    "title": "LinkRef"
    },
    "ListIn": {
     "properties": {
@@ -7321,13 +7866,177 @@
     ],
     "title": "MeOut"
    },
+   "MemoryCounts": {
+    "properties": {
+     "confirmed": {
+      "type": "integer",
+      "title": "Confirmed"
+     },
+     "inferred": {
+      "type": "integer",
+      "title": "Inferred"
+     }
+    },
+    "type": "object",
+    "required": [
+     "confirmed",
+     "inferred"
+    ],
+    "title": "MemoryCounts"
+   },
+   "MemoryDetail": {
+    "properties": {
+     "memory": {
+      "$ref": "#/components/schemas/MemoryOut"
+     },
+     "outgoing": {
+      "items": {
+       "$ref": "#/components/schemas/EdgeOut"
+      },
+      "type": "array",
+      "title": "Outgoing"
+     },
+     "incoming": {
+      "items": {
+       "$ref": "#/components/schemas/EdgeOut"
+      },
+      "type": "array",
+      "title": "Incoming"
+     },
+     "wikilinks": {
+      "items": {
+       "$ref": "#/components/schemas/WikiLinkOut"
+      },
+      "type": "array",
+      "title": "Wikilinks"
+     },
+     "backlinks": {
+      "items": {
+       "$ref": "#/components/schemas/LinkRef"
+      },
+      "type": "array",
+      "title": "Backlinks"
+     },
+     "history": {
+      "items": {
+       "$ref": "#/components/schemas/HistoryItem"
+      },
+      "type": "array",
+      "title": "History"
+     },
+     "evidence": {
+      "items": {
+       "$ref": "#/components/schemas/MemoryEvidence"
+      },
+      "type": "array",
+      "title": "Evidence"
+     }
+    },
+    "type": "object",
+    "required": [
+     "memory",
+     "outgoing",
+     "incoming",
+     "wikilinks",
+     "backlinks",
+     "history",
+     "evidence"
+    ],
+    "title": "MemoryDetail"
+   },
+   "MemoryEvidence": {
+    "properties": {
+     "excerpt": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Excerpt"
+     },
+     "message_id": {
+      "anyOf": [
+       {
+        "type": "string",
+        "format": "uuid"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Message Id"
+     },
+     "note_id": {
+      "anyOf": [
+       {
+        "type": "string",
+        "format": "uuid"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Note Id"
+     },
+     "source_timestamp": {
+      "anyOf": [
+       {
+        "type": "string",
+        "format": "date-time"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Source Timestamp"
+     }
+    },
+    "type": "object",
+    "required": [
+     "excerpt",
+     "message_id",
+     "note_id",
+     "source_timestamp"
+    ],
+    "title": "MemoryEvidence"
+   },
    "MemoryIn": {
     "properties": {
-     "fact": {
+     "title": {
       "type": "string",
-      "maxLength": 1000,
+      "maxLength": 200,
       "minLength": 1,
-      "title": "Fact"
+      "title": "Title"
+     },
+     "body": {
+      "type": "string",
+      "maxLength": 8000,
+      "minLength": 1,
+      "title": "Body"
+     },
+     "kind": {
+      "type": "string",
+      "enum": [
+       "fact",
+       "decision",
+       "preference",
+       "lesson",
+       "person",
+       "commitment"
+      ],
+      "title": "Kind",
+      "default": "fact"
+     },
+     "tags": {
+      "items": {
+       "type": "string"
+      },
+      "type": "array",
+      "maxItems": 20,
+      "title": "Tags"
      },
      "contact_id": {
       "anyOf": [
@@ -7352,11 +8061,24 @@
        }
       ],
       "title": "Project Id"
+     },
+     "supersedes_id": {
+      "anyOf": [
+       {
+        "type": "string",
+        "format": "uuid"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Supersedes Id"
      }
     },
     "type": "object",
     "required": [
-     "fact"
+     "title",
+     "body"
     ],
     "title": "MemoryIn"
    },
@@ -7367,6 +8089,47 @@
       "format": "uuid",
       "title": "Id"
      },
+     "title": {
+      "type": "string",
+      "title": "Title"
+     },
+     "body": {
+      "type": "string",
+      "title": "Body"
+     },
+     "kind": {
+      "type": "string",
+      "enum": [
+       "fact",
+       "decision",
+       "preference",
+       "lesson",
+       "person",
+       "commitment"
+      ],
+      "title": "Kind"
+     },
+     "tags": {
+      "items": {
+       "type": "string"
+      },
+      "type": "array",
+      "title": "Tags"
+     },
+     "status": {
+      "type": "string",
+      "enum": [
+       "inferred",
+       "confirmed",
+       "rejected",
+       "superseded"
+      ],
+      "title": "Status"
+     },
+     "origin": {
+      "type": "string",
+      "title": "Origin"
+     },
      "contact_id": {
       "anyOf": [
        {
@@ -7390,10 +8153,6 @@
        }
       ],
       "title": "Project Id"
-     },
-     "fact": {
-      "type": "string",
-      "title": "Fact"
      },
      "source_type": {
       "type": "string",
@@ -7410,6 +8169,18 @@
        }
       ],
       "title": "Source Id"
+     },
+     "supersedes_id": {
+      "anyOf": [
+       {
+        "type": "string",
+        "format": "uuid"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Supersedes Id"
      },
      "confidence": {
       "type": "number",
@@ -7432,9 +8203,15 @@
       ],
       "title": "Expires At"
      },
-     "status": {
+     "created_at": {
       "type": "string",
-      "title": "Status"
+      "format": "date-time",
+      "title": "Created At"
+     },
+     "updated_at": {
+      "type": "string",
+      "format": "date-time",
+      "title": "Updated At"
      },
      "user_override": {
       "type": "boolean",
@@ -7448,15 +8225,22 @@
     "type": "object",
     "required": [
      "id",
+     "title",
+     "body",
+     "kind",
+     "tags",
+     "status",
+     "origin",
      "contact_id",
      "project_id",
-     "fact",
      "source_type",
      "source_id",
+     "supersedes_id",
      "confidence",
      "observed_at",
      "expires_at",
-     "status",
+     "created_at",
+     "updated_at",
      "user_override",
      "version"
     ],
@@ -7468,18 +8252,65 @@
       "type": "integer",
       "title": "Version"
      },
-     "fact": {
+     "title": {
       "anyOf": [
        {
         "type": "string",
-        "maxLength": 1000,
+        "maxLength": 200,
         "minLength": 1
        },
        {
         "type": "null"
        }
       ],
-      "title": "Fact"
+      "title": "Title"
+     },
+     "body": {
+      "anyOf": [
+       {
+        "type": "string",
+        "maxLength": 8000,
+        "minLength": 1
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Body"
+     },
+     "kind": {
+      "anyOf": [
+       {
+        "type": "string",
+        "enum": [
+         "fact",
+         "decision",
+         "preference",
+         "lesson",
+         "person",
+         "commitment"
+        ]
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Kind"
+     },
+     "tags": {
+      "anyOf": [
+       {
+        "items": {
+         "type": "string"
+        },
+        "type": "array",
+        "maxItems": 20
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Tags"
      },
      "status": {
       "anyOf": [
@@ -9881,6 +10712,32 @@
      "version"
     ],
     "title": "VersionIn"
+   },
+   "WikiLinkOut": {
+    "properties": {
+     "title": {
+      "type": "string",
+      "title": "Title"
+     },
+     "id": {
+      "anyOf": [
+       {
+        "type": "string",
+        "format": "uuid"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Id"
+     }
+    },
+    "type": "object",
+    "required": [
+     "title",
+     "id"
+    ],
+    "title": "WikiLinkOut"
    },
    "junin__modules__inbox__SnoozeIn": {
     "properties": {
