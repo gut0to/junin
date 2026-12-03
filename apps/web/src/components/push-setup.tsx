@@ -1,7 +1,7 @@
 "use client";
 
 import { useQuery, useQueryClient } from "@tanstack/react-query";
-import { useEffect, useState } from "react";
+import { useState } from "react";
 
 import { api, errorMessage } from "@/lib/api";
 
@@ -34,25 +34,27 @@ function bytesToB64url(buf: ArrayBuffer | null): string {
   return btoa(s).replace(/\+/g, "-").replace(/\//g, "_").replace(/=+$/, "");
 }
 
+function detectEnv(): { support: "yes" | "no"; standalone: boolean; ios: boolean; permission: NotificationPermission } {
+  if (typeof window === "undefined") return { support: "no", standalone: false, ios: false, permission: "default" };
+  const ok = "serviceWorker" in navigator && "PushManager" in window && "Notification" in window;
+  return {
+    support: ok ? "yes" : "no",
+    ios: /iphone|ipad|ipod/i.test(navigator.userAgent),
+    standalone: window.matchMedia("(display-mode: standalone)").matches || (navigator as Navigator & { standalone?: boolean }).standalone === true,
+    permission: "Notification" in window ? Notification.permission : "default",
+  };
+}
+
 export function PushSetup() {
   const toast = useToast();
   const qc = useQueryClient();
-  const [support, setSupport] = useState<"checking" | "yes" | "no">("checking");
-  const [standalone, setStandalone] = useState(false);
-  const [ios, setIos] = useState(false);
-  const [permission, setPermission] = useState<NotificationPermission>("default");
+  const [env] = useState(detectEnv);
+  const { support, standalone, ios } = env;
+  const [permission, setPermission] = useState<NotificationPermission>(env.permission);
   const [busy, setBusy] = useState(false);
 
   const config = useQuery({ queryKey: ["push", "config"], queryFn: () => api.get<PushConfig>("/push/config") });
   const subs = useQuery({ queryKey: ["push", "subs"], queryFn: () => api.get<Sub[]>("/push/subscriptions") });
-
-  useEffect(() => {
-    const ok = "serviceWorker" in navigator && "PushManager" in window && "Notification" in window;
-    setSupport(ok ? "yes" : "no");
-    setIos(/iphone|ipad|ipod/i.test(navigator.userAgent));
-    setStandalone(window.matchMedia("(display-mode: standalone)").matches || (navigator as Navigator & { standalone?: boolean }).standalone === true);
-    if ("Notification" in window) setPermission(Notification.permission);
-  }, []);
 
   const enable = async () => {
     // Called only from an explicit click: browsers (and iOS) require a user gesture.

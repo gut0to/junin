@@ -1,6 +1,7 @@
 "use client";
 
 import { useQuery, useQueryClient } from "@tanstack/react-query";
+import { useRouter } from "next/navigation";
 import { createContext, type ReactNode, useContext, useEffect } from "react";
 
 import { ApiError, api, setCsrfToken } from "./api";
@@ -41,13 +42,14 @@ export function useTz(): string {
 
 export function useLogout() {
   const qc = useQueryClient();
+  const router = useRouter();
   return async () => {
     try {
       await api.post("/auth/logout");
     } finally {
       setCsrfToken(null);
       qc.clear();
-      window.location.assign("/login");
+      router.replace("/login");
     }
   };
 }

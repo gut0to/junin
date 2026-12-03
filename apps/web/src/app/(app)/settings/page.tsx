@@ -38,14 +38,17 @@ function isCancel(err: unknown) {
 // ------------------------------------------------------------------ preferences
 
 function PreferencesForm() {
+  const q = useQuery({ queryKey: ["preferences"], queryFn: () => api.get<Preferences>("/preferences") });
+  if (q.isPending) return <Loading />;
+  if (q.isError) return <ErrorState error={q.error} onRetry={() => void q.refetch()} />;
+  return <PreferencesEditor key={q.data.version} initial={q.data} />;
+}
+
+function PreferencesEditor({ initial }: { initial: Preferences }) {
   const toast = useToast();
   const qc = useQueryClient();
-  const q = useQuery({ queryKey: ["preferences"], queryFn: () => api.get<Preferences>("/preferences") });
-  const [form, setForm] = useState<Preferences | null>(null);
+  const [form, setForm] = useState<Preferences>(initial);
   const [error, setError] = useState<string | null>(null);
-  useEffect(() => {
-    if (q.data) setForm(q.data);
-  }, [q.data]);
 
   const save = useMutation({
     mutationFn: (p: Preferences) => {
@@ -61,8 +64,6 @@ function PreferencesForm() {
     onError: (err) => setError(err instanceof ApiError && err.status === 409 ? "As preferências mudaram em outro dispositivo. Recarregue a página." : errorMessage(err)),
   });
 
-  if (q.isPending || !form) return <Loading />;
-  if (q.isError) return <ErrorState error={q.error} onRetry={() => void q.refetch()} />;
   const set = <K extends keyof Preferences>(k: K, v: Preferences[K]) => setForm({ ...form, [k]: v });
   const th = form.thresholds ?? { critical: 90, high: 70, moderate: 40, low: 20 };
 

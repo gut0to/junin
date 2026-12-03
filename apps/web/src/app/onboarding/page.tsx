@@ -14,28 +14,26 @@ import type { Integrations, Me } from "@/lib/types";
 
 export default function OnboardingPage() {
   const router = useRouter();
-  const qc = useQueryClient();
   const me = useMeQuery();
-  const [step, setStep] = useState<1 | 2>(1);
-  const [name, setName] = useState("");
-  const [tz, setTz] = useState("America/Sao_Paulo");
+  useEffect(() => {
+    if (me.error instanceof ApiError && me.error.status === 401) router.replace("/login");
+  }, [me.error, router]);
+  if (me.isPending) return <main className="mx-auto max-w-lg p-6"><Loading /></main>;
+  if (me.isError) return <main className="mx-auto max-w-lg p-6"><ErrorState error={me.error} onRetry={() => void me.refetch()} /></main>;
+  return <Onboarding me={me.data} />;
+}
+
+function Onboarding({ me }: { me: Me }) {
+  const router = useRouter();
+  const qc = useQueryClient();
+  const [step, setStep] = useState<1 | 2>(me.onboarded ? 2 : 1);
+  const [name, setName] = useState(me.display_name);
+  const [tz, setTz] = useState(me.timezone || "America/Sao_Paulo");
   const [accept, setAccept] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
 
-  const integrations = useQuery({ queryKey: ["integrations"], queryFn: () => api.get<Integrations>("/integrations"), enabled: Boolean(me.data) });
-
-  useEffect(() => {
-    if (me.error instanceof ApiError && me.error.status === 401) router.replace("/login");
-    if (me.data) {
-      setName((n) => n || me.data.display_name);
-      setTz((cur) => (me.data.timezone && cur === "America/Sao_Paulo" ? me.data.timezone : cur));
-      if (me.data.onboarded) setStep(2);
-    }
-  }, [me.data, me.error, router]);
-
-  if (me.isPending) return <main className="mx-auto max-w-lg p-6"><Loading /></main>;
-  if (me.isError) return <main className="mx-auto max-w-lg p-6"><ErrorState error={me.error} onRetry={() => void me.refetch()} /></main>;
+  const integrations = useQuery({ queryKey: ["integrations"], queryFn: () => api.get<Integrations>("/integrations") });
 
   const submit = async (e: FormEvent) => {
     e.preventDefault();
@@ -58,7 +56,7 @@ export default function OnboardingPage() {
 
   const status = integrations.data;
   return (
-    <MeProvider me={me.data}>
+    <MeProvider me={me}>
       <main className="mx-auto max-w-xl px-4 py-8">
         <h1 className="text-2xl font-bold">Bem-vindo ao Junin</h1>
         <p className="muted mb-6 text-sm">Passo {step} de 2</p>

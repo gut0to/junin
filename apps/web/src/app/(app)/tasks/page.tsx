@@ -295,10 +295,15 @@ function TaskRow({ t, onOpen }: { t: Task; onOpen: () => void }) {
   const toast = useToast();
   const invalidate = useInvalidateTasks();
   const toggle = useMutation({
-    mutationFn: () =>
-      t.status === "done" ? api.post<Task>(`/tasks/${t.id}/reopen`, { version: t.version }) : api.post<{ next_occurrence: Task | null }>(`/tasks/${t.id}/complete`, { version: t.version }),
-    onSuccess: (r) => {
-      const next = r && "next_occurrence" in r ? r.next_occurrence : null;
+    mutationFn: async (): Promise<Task | null> => {
+      if (t.status === "done") {
+        await api.post<Task>(`/tasks/${t.id}/reopen`, { version: t.version });
+        return null;
+      }
+      const r = await api.post<{ next_occurrence: Task | null }>(`/tasks/${t.id}/complete`, { version: t.version });
+      return r.next_occurrence;
+    },
+    onSuccess: (next) => {
       toast(t.status === "done" ? "Tarefa reaberta." : next ? `Concluída. Próxima: ${dueLabel(next, tz)}` : "Tarefa concluída.");
       invalidate();
     },

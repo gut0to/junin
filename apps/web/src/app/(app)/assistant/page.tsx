@@ -53,12 +53,10 @@ export default function AssistantPage() {
   const sessions = useQuery({ queryKey: ["chat", "sessions"], queryFn: () => api.get<SessionItem[]>("/chat/sessions") });
   const load = useQuery({ queryKey: ["chat", "session", sessionId], queryFn: () => api.get<ChatOut>(`/chat/sessions/${sessionId}`), enabled: Boolean(sessionId) && chat?.session_id !== sessionId });
 
-  useEffect(() => {
-    if (load.data) setChat(load.data);
-  }, [load.data]);
+  const view: ChatOut | null = sessionId ? (chat?.session_id === sessionId ? chat : (load.data ?? null)) : chat;
   useEffect(() => {
     endRef.current?.scrollIntoView({ block: "end" });
-  }, [chat?.messages.length]);
+  }, [view?.messages.length]);
 
   const send = useMutation({
     mutationFn: (content: string) => api.post<ChatOut>("/chat/messages", { session_id: sessionId, content }),
@@ -73,7 +71,7 @@ export default function AssistantPage() {
   const decide = useMutation({
     mutationFn: ({ a, ok }: { a: ChatAction; ok: boolean }) => api.post<ChatAction>(`/chat/actions/${a.id}/${ok ? "confirm" : "cancel"}`),
     onSuccess: (updated, v) => {
-      setChat((prev) => (prev ? { ...prev, actions: prev.actions.map((x) => (x.id === updated.id ? updated : x)) } : prev));
+      if (view) setChat({ ...view, actions: view.actions.map((x) => (x.id === updated.id ? updated : x)) });
       toast(v.ok ? (updated.status === "executed" ? "Feito." : "Não foi possível executar.") : "Ação cancelada.", updated.status === "failed" ? "error" : "ok");
       void qc.invalidateQueries({ queryKey: ["tasks"] });
       void qc.invalidateQueries({ queryKey: ["notes"] });
@@ -107,7 +105,7 @@ export default function AssistantPage() {
         title="Assistente"
         subtitle={
           <span className="flex flex-wrap items-center gap-2">
-            Consulta seus dados e propõe ações; nada é criado sem sua confirmação. {chat ? <StatusBadge status={chat.engine} /> : null}
+            Consulta seus dados e propõe ações; nada é criado sem sua confirmação. {view ? <StatusBadge status={view.engine} /> : null}
           </span>
         }
         actions={
@@ -126,9 +124,9 @@ export default function AssistantPage() {
       <div className="grid gap-4 md:grid-cols-[1fr_14rem]">
         <section aria-label="Conversa" className="card flex min-h-[50vh] flex-col p-3">
           <div className="flex-1 space-y-3 overflow-y-auto" aria-live="polite">
-            {load.isFetching && !chat ? <Loading /> : null}
+            {load.isFetching && !view ? <Loading /> : null}
             {load.isError ? <ErrorState error={load.error} onRetry={() => void load.refetch()} /> : null}
-            {!chat && !load.isFetching ? (
+            {!view && !load.isFetching ? (
               <div className="muted text-sm">
                 <p className="mb-2">Experimente:</p>
                 <div className="flex flex-wrap gap-2">
@@ -140,7 +138,7 @@ export default function AssistantPage() {
                 </div>
               </div>
             ) : null}
-            {chat?.messages.map((m) => (
+            {view?.messages.map((m) => (
               <div key={m.id} className={`max-w-[90%] rounded-xl p-3 text-sm ${m.role === "user" ? "ml-auto bg-[var(--color-brand)] text-white" : "border border-[var(--border)]"}`}>
                 <p className="whitespace-pre-wrap break-words">{m.content}</p>
                 {m.refs.length ? (
@@ -163,9 +161,9 @@ export default function AssistantPage() {
                 <p className={`mt-1 text-[11px] ${m.role === "user" ? "text-white/70" : "muted"}`}>{formatDateTime(m.created_at, tz)}</p>
               </div>
             ))}
-            {chat?.actions.length ? (
+            {view?.actions.length ? (
               <div className="space-y-2">
-                {chat.actions.map((a) => (
+                {view.actions.map((a) => (
                   <div key={a.id} className="rounded-xl border border-[var(--color-accent)] p-3 text-sm">
                     <p className="font-medium">{a.description}</p>
                     {a.status === "pending" ? (

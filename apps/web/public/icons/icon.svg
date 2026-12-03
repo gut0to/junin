@@ -1,0 +1,8 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512" role="img" aria-label="Junin">
+  <rect width="512" height="512" rx="112" fill="#244A3D"/>
+  <g fill="none" stroke="#F7F6F2" stroke-width="56" stroke-linecap="round">
+    <path d="M205 133H348"/>
+    <path d="M307 133V297a76.8 76.8 0 0 1-153.6 0"/>
+  </g>
+  <circle cx="358" cy="379" r="23" fill="#629A80"/>
+</svg>

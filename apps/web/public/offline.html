@@ -1,0 +1,23 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Junin · sem conexão</title>
+<style>
+  body{margin:0;font-family:system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;background:#F7F6F2;color:#1D2420;display:flex;min-height:100vh;align-items:center;justify-content:center;padding:24px}
+  main{max-width:360px;text-align:center}
+  img{width:64px;height:64px}
+  button{min-height:44px;padding:0 20px;border-radius:10px;border:0;background:#244A3D;color:#fff;font-weight:600;font-size:1rem;cursor:pointer}
+  @media (prefers-color-scheme: dark){body{background:#131815;color:#E8EDE9}}
+</style>
+</head>
+<body>
+<main>
+  <img src="/icons/icon.svg" alt="">
+  <h1>Você está sem conexão</h1>
+  <p>O Junin não guarda seus dados no aparelho. Quando a internet voltar, tente de novo.</p>
+  <button type="button" onclick="location.reload()">Tentar novamente</button>
+</main>
+</body>
+</html>

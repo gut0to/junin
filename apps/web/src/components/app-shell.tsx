@@ -67,8 +67,7 @@ function useOnline() {
 }
 
 export function ThemeToggle() {
-  const [dark, setDark] = useState(false);
-  useEffect(() => setDark(document.documentElement.classList.contains("dark")), []);
+  const [dark, setDark] = useState(() => typeof document !== "undefined" && document.documentElement.classList.contains("dark"));
   return (
     <button
       type="button"
@@ -107,8 +106,6 @@ export function AppShell({ children }: { children: ReactNode }) {
     enabled: Boolean(me.data?.onboarded),
     refetchInterval: 60_000,
   });
-
-  useEffect(() => setMore(false), [pathname]);
 
   if (me.isPending || unauthorized || (me.data && !me.data.onboarded)) {
     return (
@@ -216,7 +213,7 @@ export function AppShell({ children }: { children: ReactNode }) {
       <Dialog open={more} title="Mais" onClose={() => setMore(false)}>
         <nav aria-label="Mais seções" className="grid grid-cols-1 gap-1">
           {NAV.filter((n) => !MOBILE_MAIN.includes(n.href)).map(({ href, label, icon: Icon }) => (
-            <Link key={href} href={href} className="flex min-h-12 items-center gap-3 rounded-lg px-3 font-medium hover:bg-black/5 dark:hover:bg-white/5">
+            <Link key={href} href={href} onClick={() => setMore(false)} className="flex min-h-12 items-center gap-3 rounded-lg px-3 font-medium hover:bg-black/5 dark:hover:bg-white/5">
               <Icon aria-hidden className="h-5 w-5" /> {label}
               {badge(href) ? <span className="chip ml-auto">{badge(href)}</span> : null}
             </Link>

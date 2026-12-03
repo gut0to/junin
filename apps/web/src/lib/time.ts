@@ -39,9 +39,15 @@ export function zonedToUtcIso(day: string, time: string, timeZone: string): stri
     throw new Error("Data ou hora inválida.");
   }
   const guess = Date.UTC(y, m - 1, d, hh, mm);
-  // Two passes handle DST transitions.
-  let ts = guess - tzOffsetMs(new Date(guess), timeZone);
-  ts = guess - tzOffsetMs(new Date(ts), timeZone);
+  // Two candidates handle DST transitions. A wall time that does not exist
+  // (spring-forward gap) resolves forward, like Python's zoneinfo with fold=0.
+  const first = guess - tzOffsetMs(new Date(guess), timeZone);
+  const second = guess - tzOffsetMs(new Date(first), timeZone);
+  const matches = (ts: number) => {
+    const p = parts(new Date(ts), timeZone);
+    return p.hour === hh && p.minute === mm && p.day === d;
+  };
+  const ts = matches(second) ? second : first;
   return new Date(ts).toISOString();
 }
 
