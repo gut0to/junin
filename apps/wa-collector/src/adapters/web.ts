@@ -56,7 +56,8 @@ export class WebAdapter implements WaAdapter {
       authStrategy: new LocalAuth({ clientId: CLIENT_ID, dataPath: this.settings.sessionDir }),
       webVersionCache: { type: "local", path: join(this.settings.sessionDir, "web-cache") },
       takeoverOnConflict: false,
-      puppeteer: { headless: true, executablePath: this.settings.chromiumPath, args },
+      // Listing every chat of a large account right after login can exceed puppeteer's 180s default.
+      puppeteer: { headless: true, executablePath: this.settings.chromiumPath, args, protocolTimeout: 600_000 },
     });
   }
 
@@ -120,6 +121,34 @@ export class WebAdapter implements WaAdapter {
       out.push({ ref: refs[0] ?? ch.id._serialized, name: (ch.name || "").slice(0, 120), lastAt: ch.timestamp || null });
     }
     return out;
+  }
+
+  async recentMessages(sinceEpochSec: number, chatLimit: number, perChat: number): Promise<RawMessage[]> {
+    const c = this.client;
+    if (!c) return [];
+    // `getChats()` serializes every chat of the account and times out on large ones; read only the ids
+    // and last-activity times of chats in the page, then open just the recent direct ones.
+    const page = (c as unknown as { pupPage?: { evaluate: <T>(fn: (since: number) => T, since: number) => Promise<T> } }).pupPage;
+    if (!page) return [];
+    const ids = await page.evaluate((since: number) => {
+      type ChatCollection = { getModelsArray: () => Array<{ id: { _serialized: string }; t?: number }> };
+      const g = globalThis as unknown as { Store?: { Chat?: ChatCollection }; require?: (m: string) => { Chat?: ChatCollection } };
+      const chats = g.Store?.Chat ?? g.require?.("WAWebCollections")?.Chat;
+      if (!chats) throw new Error("chat_store_unavailable");
+      return chats.getModelsArray()
+        .filter((ch) => (ch.t ?? 0) >= since)
+        .sort((a, b) => (b.t ?? 0) - (a.t ?? 0))
+        .map((ch) => ch.id._serialized);
+    }, sinceEpochSec);
+    const direct = ids.filter((id) => id.endsWith("@c.us") || id.endsWith("@lid")).slice(0, chatLimit);
+    const out: RawMessage[] = [];
+    for (const id of direct) {
+      const ch = await c.getChatById(id).catch(() => null);
+      if (!ch) continue;
+      const msgs = await ch.fetchMessages({ limit: perChat }).catch(() => [] as Message[]);
+      for (const m of msgs) if (m.timestamp >= sinceEpochSec) out.push(toRaw(m));
+    }
+    return out.sort((a, b) => a.timestamp - b.timestamp);
   }
 
   async resolveRefs(chatId: string): Promise<string[]> {

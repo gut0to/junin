@@ -52,4 +52,6 @@ export interface WaAdapter {
   resolveRefs(chatId: string): Promise<string[]>;
   /** Recent direct chats (no groups, broadcasts or status), newest first, for the owner's picker. */
   listChats(limit: number): Promise<ChatSummary[]>;
+  /** Messages of recent direct chats since `sinceEpochSec`, oldest first, to recover what arrived while down. */
+  recentMessages(sinceEpochSec: number, chatLimit: number, perChat: number): Promise<RawMessage[]>;
 }

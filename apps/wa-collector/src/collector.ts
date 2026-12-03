@@ -1,6 +1,6 @@
 import { ApiError, type CollectorConfig, type ConnStatus, type Envelope, type InternalApi } from "./api.js";
 import type { AdapterEvents, RawMessage, StatusInfo, WaAdapter } from "./adapters/types.js";
-import { Allowlist, buildEnvelope, decide } from "./filter.js";
+import { Allowlist, buildEnvelope, chatKind, decide } from "./filter.js";
 import type { Logger } from "./log.js";
 import type { Spool } from "./spool.js";
 
@@ -12,6 +12,10 @@ export interface CollectorOptions {
   maxReconnects: number;
   /** Base delay for reconnect backoff (doubles per attempt, capped at 5 min). */
   reconnectBaseMs?: number;
+  /** How far back to re-read direct chats when the connection becomes ready (default 24h). */
+  backfillMs?: number;
+  /** Wait after ready before the backfill starts (default 60s). */
+  backfillDelayMs?: number;
 }
 
 export interface CollectorDeps {
@@ -229,6 +233,9 @@ export class Collector {
     this.errorCode = info.errorCode ?? null;
     if (s === "ready") {
       this.reconnects = 0;
+      const a = this.adapter;
+      // Give WhatsApp Web time to finish its initial sync before listing chats.
+      if (a) this.setTimer(() => this.backfill(a, 1), this.deps.options.backfillDelayMs ?? 60_000);
     } else if (s === "error") {
       this.markGap("auth_failure");
       this.blocked = true; // needs the owner to relink; never retried in a loop
@@ -264,6 +271,30 @@ export class Collector {
     }, delay);
   }
 
+  /**
+   * Re-reads recent direct chats after (re)connecting, so messages that arrived while the collector was
+   * down still reach the API. Already-ingested ones are deduplicated by the API (and by `seen` here).
+   */
+  private backfill(adapter: WaAdapter, attempt: number): void {
+    if (this.adapter !== adapter) return;
+    const since = Math.floor((this.clock() - (this.deps.options.backfillMs ?? 86_400_000)) / 1000);
+    this.queue = this.queue
+      .then(async () => {
+        const msgs = await adapter.recentMessages(since, 40, 40);
+        for (const m of msgs) if (this.adapter === adapter) await this.handle(m, adapter);
+        this.deps.log.log("info", "backfill_done", { count: msgs.length });
+      })
+      .catch((e: unknown) => {
+        this.deps.log.log("warn", "backfill_failed", { attempt, code: errorCodeOf(e), detail: e instanceof Error ? e.message.slice(0, 200) : undefined });
+        if (attempt < 3) this.setTimer(() => this.backfill(adapter, attempt + 1), 120_000);
+      });
+  }
+
+  /** The browser library failed outside any awaited call: restart the adapter instead of the process. */
+  async adapterCrashed(): Promise<void> {
+    if (this.adapter) await this.onStatus("disconnected", { errorCode: "adapter_crashed" });
+  }
+
   /** Waits until queued messages are handled (tests and shutdown). */
   async drain(): Promise<void> {
     await this.queue;
@@ -283,7 +314,7 @@ export class Collector {
     }
     const d = await decide(m, this.allow, (id) => adapter.resolveRefs(id));
     if (!d.accept) {
-      this.deps.log.log("debug", "message_dropped", { reason: d.reason });
+      this.deps.log.log("debug", "message_dropped", { reason: d.reason, chat: chatKind(m.chatId), type: m.type });
       return;
     }
     const env = await buildEnvelope(m, d, connId);

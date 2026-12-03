@@ -30,6 +30,14 @@ async function main(): Promise<number> {
     log.log("info", "shutdown", { signal });
     void collector.shutdown().finally(() => process.exit(0));
   };
+  // whatsapp-web.js re-injects on page navigation without awaiting; a failure there (detached frame,
+  // inject timeout) would otherwise kill the process and lose messages until the container restarts.
+  const crashed = (e: unknown) => {
+    log.log("error", "adapter_unhandled_error", { code: e instanceof Error ? e.name : "unknown", detail: e instanceof Error ? e.message.slice(0, 200) : undefined });
+    void collector.adapterCrashed();
+  };
+  process.on("unhandledRejection", crashed);
+  process.on("uncaughtException", crashed);
   process.once("SIGTERM", () => stop("SIGTERM"));
   process.once("SIGINT", () => stop("SIGINT"));
   log.log("info", "collector_started", { poll_ms: settings.pollMs });

@@ -80,6 +80,11 @@ export class FakeAdapter implements WaAdapter {
     this.listCalls++;
     return Promise.resolve(this.chats.slice(0, limit));
   }
+  /** Messages the phone holds; returned by `recentMessages` as history after a reconnect. */
+  history: RawMessage[] = [];
+  recentMessages(sinceEpochSec: number): Promise<RawMessage[]> {
+    return Promise.resolve(this.history.filter((m) => m.timestamp >= sinceEpochSec));
+  }
 }
 
 export class FakeApi {

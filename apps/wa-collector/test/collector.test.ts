@@ -109,6 +109,36 @@ describe("Collector", () => {
     expect(log.lines.join("\n")).not.toMatch(/parcela|sigiloso|autorizado|5511/);
   });
 
+  it("on ready, re-reads recent history so messages from while it was down still arrive", async () => {
+    const c = collector();
+    await c.tick();
+    const missed = msg({ timestamp: Math.floor(now / 1000) - 3600 });
+    const tooOld = msg({ timestamp: Math.floor(now / 1000) - 3 * 86_400 });
+    const live = msg();
+    adapter().history = [tooOld, missed, live];
+    const ev = adapter().events!;
+    ev.onMessage(live); // already seen live: not sent twice
+    ev.onStatus("ready");
+    await settle();
+    const later = timers.find((t) => t.ms === 60_000)!;
+    later.fn();
+    await c.drain();
+    expect(api.ingested.map((e) => e.external_id).sort()).toEqual([live.id, missed.id].sort());
+  });
+
+  it("an unhandled browser error restarts the adapter instead of the process", async () => {
+    const c = collector();
+    await c.tick();
+    adapter().events!.onStatus("ready");
+    await settle();
+    await c.adapterCrashed();
+    expect(lastHb().status).toBe("disconnected");
+    const reconnect = timers.find((t) => t.ms === 1000)!;
+    reconnect.fn();
+    await settle();
+    expect(adapters).toHaveLength(2);
+  });
+
   it("fails closed when the allowlist cannot be refreshed and reports the gap", async () => {
     const c = collector();
     await c.tick();
