@@ -108,7 +108,7 @@ def _fire(db: Session, r: Reminder, scheduled: datetime, now: datetime, snooze: 
         "high" if r.critical else "moderate",
         "reminder",
         r.id,
-        f"/tasks?reminder={r.id}",
+        "/calendar",
         channels=list(r.channels),
         critical=r.critical,
     )

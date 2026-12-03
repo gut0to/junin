@@ -64,16 +64,16 @@ def search(db: Session, ctx: Ctx, q: str, types: set[str], contact_id: uuid.UUID
         if contact_id:
             st = st.where(Task.contact_id == contact_id)
         for t in db.scalars(st.order_by(Task.updated_at.desc()).limit(20)):
-            hits.append(SearchHit(type="task", id=t.id, title=t.title, snippet=_snippet(t.description, q) if t.description else None, link=f"/tasks?task={t.id}", contact_id=t.contact_id))
+            hits.append(SearchHit(type="task", id=t.id, title=t.title, snippet=_snippet(t.description, q) if t.description else None, link=f"/tasks?open={t.id}", contact_id=t.contact_id))
     if "notes" in types:
         sn = select(Note).where(Note.workspace_id == ws, Note.deleted_at.is_(None), or_(Note.title.ilike(like), Note.body.ilike(like), Note.tags.contains([q.lower().lstrip("#")])))
         if contact_id:
             sn = sn.where(Note.contact_id == contact_id)
         for n in db.scalars(sn.order_by(Note.updated_at.desc()).limit(20)):
-            hits.append(SearchHit(type="note", id=n.id, title=n.title, snippet=_snippet(n.body, q), link=f"/notes?note={n.id}", contact_id=n.contact_id))
+            hits.append(SearchHit(type="note", id=n.id, title=n.title, snippet=_snippet(n.body, q), link=f"/notes?open={n.id}", contact_id=n.contact_id))
     if "contacts" in types and not contact_id:
         for c in db.scalars(select(Contact).where(Contact.workspace_id == ws, or_(Contact.display_name.ilike(like), Contact.notes.ilike(like))).limit(20)):
-            hits.append(SearchHit(type="contact", id=c.id, title=c.display_name, link=f"/contacts?contact={c.id}", contact_id=c.id))
+            hits.append(SearchHit(type="contact", id=c.id, title=c.display_name, link=f"/contacts/{c.id}", contact_id=c.id))
     if "events" in types:
         se = select(CalendarEvent).where(CalendarEvent.workspace_id == ws, or_(CalendarEvent.title.ilike(like), CalendarEvent.description.ilike(like), CalendarEvent.location.ilike(like)))
         if contact_id:
@@ -85,7 +85,7 @@ def search(db: Session, ctx: Ctx, q: str, types: set[str], contact_id: uuid.UUID
         if contact_id:
             so = so.where(Obligation.contact_id == contact_id)
         for o in db.scalars(so.limit(20)):
-            hits.append(SearchHit(type="obligation", id=o.id, title=o.topic, snippet=o.summary, link=f"/inbox?obligation={o.id}", contact_id=o.contact_id))
+            hits.append(SearchHit(type="obligation", id=o.id, title=o.topic, snippet=o.summary, link="/inbox?view=obligations", contact_id=o.contact_id))
     if "messages" in types:
         hits.extend(search_messages(db, ctx, q, contact_id, 30))
     return hits[:max_items]
@@ -112,7 +112,7 @@ def search_messages(db: Session, ctx: Ctx, q: str, contact_id: uuid.UUID | None,
                     id=m.id,
                     title="Mensagem " + ("recebida" if m.direction == "incoming" else "enviada"),
                     snippet=_snippet(body, q),
-                    link=f"/contacts?contact={m.contact_id}&message={m.id}",
+                    link=f"/contacts/{m.contact_id}?tab=messages",
                     contact_id=m.contact_id,
                     occurred_at=m.occurred_at.isoformat(),
                 )

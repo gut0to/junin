@@ -563,7 +563,7 @@ def _upsert_alert(
             band,
             "alert",
             alert.id,
-            f"/inbox?alert={alert.id}",
+            f"/inbox?open={alert.id}",
             critical=band == "critical",
         )
     return alert
