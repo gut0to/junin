@@ -12,7 +12,7 @@ import type { AiProvider, RuntimeSettings, WaChatList } from "@/lib/types";
 
 export const RUNTIME_KEY = ["settings-runtime"] as const;
 
-type RuntimePatch = Partial<Pick<RuntimeSettings, "whatsapp_enabled" | "ai_provider" | "llm_base_url" | "llm_model" | "mcp_enabled" | "semantic_enabled" | "auto_actions">> & {
+type RuntimePatch = Partial<Pick<RuntimeSettings, "whatsapp_enabled" | "ai_provider" | "llm_base_url" | "llm_model" | "mcp_enabled" | "semantic_enabled" | "auto_actions" | "wa_monitor_all_direct">> & {
   llm_api_key?: string;
 };
 
@@ -277,6 +277,36 @@ export function AutomationCard() {
 }
 
 // ------------------------------------------------------------------ WhatsApp chat picker
+
+/** Which chats the collector reads: every direct chat, or only the ones picked. Groups never. */
+export function WaMonitorAllToggle() {
+  const q = useRuntime();
+  const toast = useToast();
+  const save = useSaveRuntime();
+  if (!q.data) return null;
+  const on = q.data.wa_monitor_all_direct;
+  return (
+    <Toggle
+      label="Monitorar todas as conversas individuais"
+      hint={
+        on
+          ? "Toda conversa individual é acompanhada, inclusive as novas. Grupos nunca. Para deixar alguém de fora, bloqueie ou pare de monitorar o contato em Contatos."
+          : "Desligado: só as conversas que você escolher são acompanhadas. Grupos nunca."
+      }
+      checked={on}
+      disabled={save.isPending}
+      onChange={(next) =>
+        save.mutate(
+          { wa_monitor_all_direct: next },
+          {
+            onSuccess: () => toast(next ? "Monitorando todas as conversas individuais." : "Monitorando só as conversas escolhidas."),
+            onError: (err) => !isCancel(err) && toast(errorMessage(err), "error"),
+          },
+        )
+      }
+    />
+  );
+}
 
 export function WaChatPicker({ onClose, connected = false }: { onClose: () => void; connected?: boolean }) {
   const qc = useQueryClient();

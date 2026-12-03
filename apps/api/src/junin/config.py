@@ -78,6 +78,8 @@ class Settings(BaseSettings):
     # Monitored chats: turn a clear commitment with a due date into a task + reminder without a click.
     auto_actions: bool = False
     auto_actions_min_confidence: float = 0.65
+    # WhatsApp: monitor every direct chat (never groups) instead of only the ones picked one by one.
+    wa_monitor_all_direct: bool = False
 
     web_push_enabled: bool = False
     vapid_public_key: str = ""

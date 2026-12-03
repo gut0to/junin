@@ -41,6 +41,7 @@ export function msg(over: Partial<RawMessage> & { body?: string } = {}): RawMess
       return body;
     },
     readQuotedId: () => Promise.resolve(null),
+    readChatName: () => Promise.resolve("Contato Fictício"),
     downloadAudio: () => Promise.resolve({ mimetype: "audio/ogg; codecs=opus", data: Buffer.from("OggS-ficticio") }),
     ...rest,
   };

@@ -16,6 +16,8 @@ export interface RawMessage {
   durationSeconds: number | null;
   readBody(): string;
   readQuotedId(): Promise<string | null>;
+  /** Name of the chat as the owner sees it (contact name or number). */
+  readChatName(): Promise<string>;
   downloadAudio(maxBytes: number): Promise<{ mimetype: string; data: Buffer } | null>;
 }
 

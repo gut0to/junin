@@ -7,7 +7,7 @@ import QRCode from "qrcode";
 import { type FormEvent, Suspense, useEffect, useState } from "react";
 
 import { PushSetup } from "@/components/push-setup";
-import { AiSetupCard, AutomationCard, RUNTIME_KEY, WaChatPicker } from "@/components/runtime-settings";
+import { AiSetupCard, AutomationCard, RUNTIME_KEY, WaChatPicker, WaMonitorAllToggle } from "@/components/runtime-settings";
 import { useReauth } from "@/components/reauth";
 import { useToast } from "@/components/toast";
 import { ConfirmDialog, Dialog, ErrorState, Field, LoadMore, Loading, PageHeader, StatusBadge, Tabs } from "@/components/ui";
@@ -256,12 +256,13 @@ function WhatsAppCard({ wa }: { wa: WhatsAppStatus }) {
   const withReauth = useReauth();
   const [terms, setTerms] = useState(false);
   const [auto, setAuto] = useState(true);
+  const [all, setAll] = useState(true);
   const [showQr, setShowQr] = useState(false);
   const [showChats, setShowChats] = useState(false);
   const [confirmLogout, setConfirmLogout] = useState(false);
   const act = useMutation({
     mutationFn: (path: "start" | "stop" | "logout") =>
-      withReauth(() => api.post<WhatsAppStatus>(`/integrations/whatsapp/${path}`, path === "start" ? { confirm_terms: terms, ...(linked ? {} : { auto_actions: auto }) } : {})),
+      withReauth(() => api.post<WhatsAppStatus>(`/integrations/whatsapp/${path}`, path === "start" ? { confirm_terms: terms, ...(linked ? {} : { auto_actions: auto, monitor_all_direct: all }) } : {})),
     onSuccess: (_r, path) => {
       setConfirmLogout(false);
       if (path === "start" && !linked) setShowQr(true);
@@ -275,8 +276,9 @@ function WhatsAppCard({ wa }: { wa: WhatsAppStatus }) {
     },
   });
   const linked = wa.mode === "web" && Boolean(wa.consent_at);
-  // Once the phone scans the code, the QR gives way to picking chats.
+  // Once the phone scans the code, the QR gives way to picking chats (unless every direct chat is monitored).
   const justConnected = showQr && wa.status === "ready";
+  const monitorAll = wa.monitor_all_direct === true;
   return (
     <section className="card p-4">
       <div className="mb-2 flex flex-wrap items-center justify-between gap-2">
@@ -294,13 +296,20 @@ function WhatsAppCard({ wa }: { wa: WhatsAppStatus }) {
         </p>
       ) : !linked ? (
         <>
-          <p className="mb-2 text-sm">Conecte seu WhatsApp lendo um QR, como no WhatsApp Web. Ele fica conectado e o Junin acompanha só as conversas que você escolher.</p>
+          <p className="mb-2 text-sm">Conecte seu WhatsApp lendo um QR, como no WhatsApp Web. Ele fica conectado e o Junin acompanha suas conversas individuais.</p>
           <p className="mb-2 rounded-lg bg-[var(--color-warn-soft)] p-3 text-sm text-[var(--color-warn)]">
             Integração não oficial: use apenas na sua própria conta. Pode violar os termos do WhatsApp e a conta pode ser restringida. Grupos são descartados e nada é enviado.
           </p>
           <label className="mb-1 flex min-h-11 items-start gap-3 text-sm">
+            <input type="checkbox" className="mt-1 h-5 w-5" checked={all} onChange={(e) => setAll(e.target.checked)} />
+            <span>
+              Monitorar todas as conversas individuais (grupos nunca)
+              <span className="muted block text-xs">Desmarque para escolher as conversas uma a uma depois de conectar.</span>
+            </span>
+          </label>
+          <label className="mb-1 flex min-h-11 items-start gap-3 text-sm">
             <input type="checkbox" className="mt-1 h-5 w-5" checked={auto} onChange={(e) => setAuto(e.target.checked)} />
-            Criar tarefas e lembretes automaticamente a partir das conversas escolhidas
+            Criar tarefas e lembretes automaticamente a partir das conversas
           </label>
           <label className="mb-3 flex min-h-11 items-start gap-3 text-sm">
             <input type="checkbox" className="mt-1 h-5 w-5" checked={terms} onChange={(e) => setTerms(e.target.checked)} />
@@ -324,13 +333,16 @@ function WhatsAppCard({ wa }: { wa: WhatsAppStatus }) {
             {wa.last_error_code ? <li>Último erro: {wa.last_error_code}</li> : null}
             <li>Tarefas e lembretes automáticos: {wa.auto_actions ? "ligados" : "desligados"} (mude em Automação, acima)</li>
           </ul>
+          <div className="mb-3">
+            <WaMonitorAllToggle />
+          </div>
           <div className="flex flex-wrap gap-2">
             {wa.qr_available || wa.status === "awaiting_qr" ? (
               <button type="button" className="btn btn-primary" onClick={() => setShowQr(true)}>
                 Mostrar QR
               </button>
             ) : null}
-            {wa.status === "ready" ? (
+            {wa.status === "ready" && !monitorAll ? (
               <button type="button" className="btn btn-primary" onClick={() => setShowChats(true)}>
                 Escolher conversas
               </button>
@@ -351,7 +363,12 @@ function WhatsAppCard({ wa }: { wa: WhatsAppStatus }) {
         </>
       )}
       {showQr && !justConnected ? <QrView onClose={() => setShowQr(false)} /> : null}
-      {showChats || justConnected ? (
+      {justConnected && monitorAll ? (
+        <p role="status" className="mt-3 rounded-lg border border-[var(--color-brand)] p-3 text-sm font-medium text-[var(--color-brand)]">
+          ✓ WhatsApp conectado. Todas as conversas individuais estão sendo acompanhadas.
+        </p>
+      ) : null}
+      {(showChats && !monitorAll) || (justConnected && !monitorAll) ? (
         <WaChatPicker
           connected={justConnected}
           onClose={() => {

@@ -25,7 +25,7 @@ from junin.services import runtime
 from junin.services.audit import audit
 from junin.services.auth import Ctx, require_recent_auth
 from junin.services.common import get_owned
-from junin.services.ingest import ingest_envelope
+from junin.services.ingest import find_contact, ingest_envelope
 from junin.services.media import MediaRejected, store_audio
 from junin.services.runtime import effective
 from junin.timeutil import utcnow
@@ -120,6 +120,7 @@ def whatsapp_status(db: Session, ws: uuid.UUID) -> dict[str, Any]:
         "mode": "web",
         "available": available,
         "auto_actions": s.auto_actions,
+        "monitor_all_direct": s.wa_monitor_all_direct,
         "connection_id": str(conn.id),
         "status": status,
         "desired_state": conn.desired_state,
@@ -207,6 +208,7 @@ def integrations(db: Session = Depends(db_dep), ctx: Ctx = Depends(ctx_dep)) -> 
 class StartIn(BaseModel):
     confirm_terms: bool = Field(description="Titular confirma autorização, conta de teste e ciência dos termos/riscos")
     auto_actions: bool | None = Field(None, description="Criar tarefas e lembretes automaticamente a partir das conversas monitoradas")
+    monitor_all_direct: bool | None = Field(None, description="Monitorar todas as conversas individuais (grupos nunca)")
 
 
 @router.post("/integrations/whatsapp/start")
@@ -226,6 +228,10 @@ def wa_start(body: StartIn, db: Session = Depends(db_dep), authed: Authed = Depe
     if body.auto_actions is not None:
         _, _, version = runtime.load(db)
         runtime.update(db, runtime.RuntimePatch(version=version, auto_actions=body.auto_actions))
+    if body.monitor_all_direct is not None:
+        _, _, version = runtime.load(db)
+        runtime.update(db, runtime.RuntimePatch(version=version, wa_monitor_all_direct=body.monitor_all_direct))
+        audit(db, ws, authed.ctx.actor, "settings.runtime_updated", "app_settings", None, fields="wa_monitor_all_direct")
     conn = db.scalar(select(Connection).where(Connection.workspace_id == ws, Connection.source == "whatsapp_web"))
     if conn is None:
         conn = Connection(workspace_id=ws, source="whatsapp_web")
@@ -428,6 +434,45 @@ async def verify_service(request: Request, db: Session = Depends(db_dep)) -> byt
     return body
 
 
+def _excluded(c: Contact) -> bool:
+    """Blocked, or monitored once and then stopped by the owner: stays out even when monitoring all chats."""
+    return c.blocked_at is not None or (not c.allowed and c.allowed_at is not None)
+
+
+def _contact_for_all_direct(db: Session, ws: uuid.UUID, env: dict[str, Any]) -> Contact | None:
+    """ "Monitor all direct chats": the first message from a new chat creates its contact, already monitored.
+
+    Returns None to fall back to the normal checks (invalid envelope, group, or a contact the owner excluded).
+    """
+    ref = env.get("contact_external_ref")
+    if env.get("chat_kind") != "direct" or not isinstance(ref, str) or not (ref.endswith("@c.us") or ref.endswith("@lid")):
+        return None
+    c = find_contact(db, ws, "whatsapp", ref)
+    if c is not None and _excluded(c):
+        return None
+    if c is None:
+        raw_name = env.get("contact_name")
+        digits = "".join(x for x in ref.split("@")[0] if x.isdigit())
+        name = (raw_name.strip() if isinstance(raw_name, str) else "")[:120] or (f"WhatsApp …{digits[-4:]}" if digits else "Contato do WhatsApp")
+        c = Contact(
+            workspace_id=ws,
+            display_name=name,
+            source="whatsapp",
+            external_ref_hash=lookup_hash(ref),
+            external_ref_enc=encrypt(ref, f"{ws}:contact_ref"),
+            professional=True,
+        )
+        db.add(c)
+        db.flush()
+        audit(db, ws, "system:collector", "contact.created", "contact", c.id, via="monitor_all_direct")
+    if not c.allowed:
+        c.allowed = True
+        c.allowed_at = utcnow()
+        c.version += 1
+        audit(db, ws, "system:collector", "consent.contact_allowed", "contact", c.id, kind="text", via="monitor_all_direct")
+    return c
+
+
 def _active_connection(db: Session) -> Connection | None:
     conns = db.scalars(select(Connection).where(Connection.source == "whatsapp_web", Connection.consent_at.is_not(None))).all()
     if len(conns) > 1:
@@ -441,8 +486,10 @@ def collector_config(_: bytes = Depends(verify_service), db: Session = Depends(d
     conn = _active_connection(db)
     if conn is None or s.wa_mode != "web":
         return {"connection_id": None, "desired_state": "stopped", "allowlist": [], "audio_enabled": False, "list_chats": False}
-    contacts = db.scalars(select(Contact).where(Contact.workspace_id == conn.workspace_id, Contact.allowed.is_(True), Contact.blocked_at.is_(None), Contact.external_ref_enc.is_not(None))).all()
-    allow = [{"ref": decrypt(c.external_ref_enc, f"{c.workspace_id}:contact_ref"), "audio": bool(c.audio_opt_in and s.wa_audio_enabled)} for c in contacts]
+    contacts = db.scalars(select(Contact).where(Contact.workspace_id == conn.workspace_id, Contact.source == "whatsapp", Contact.external_ref_enc.is_not(None))).all()
+    allow = [{"ref": decrypt(c.external_ref_enc, f"{c.workspace_id}:contact_ref"), "audio": bool(c.audio_opt_in and s.wa_audio_enabled)} for c in contacts if c.allowed and c.blocked_at is None]
+    # In "monitor all" mode the owner's exclusions still hold: blocked contacts and the ones they stopped monitoring.
+    blocklist = [decrypt(c.external_ref_enc, f"{c.workspace_id}:contact_ref") for c in contacts if _excluded(c)] if s.wa_monitor_all_direct else []
     return {
         "connection_id": str(conn.id),
         "desired_state": conn.desired_state,
@@ -451,6 +498,8 @@ def collector_config(_: bytes = Depends(verify_service), db: Session = Depends(d
         "max_media_bytes": s.media_max_bytes,
         "max_media_seconds": s.media_max_seconds,
         "list_chats": _chats_requested(str(conn.id)),
+        "monitor_all_direct": s.wa_monitor_all_direct,
+        "blocklist": blocklist,
         "generated_at": utcnow().isoformat(),
     }
 
@@ -539,9 +588,11 @@ def ingest_messages(raw: bytes = Depends(verify_service), db: Session = Depends(
     conn = _active_connection(db)
     if conn is None:
         raise AppError(409, "collector_not_linked", "Coletor não vinculado pelo titular.")
+    monitor_all = effective().wa_monitor_all_direct
     results = []
     for env in body.envelopes:
-        res = ingest_envelope(db, conn.workspace_id, env, connection=conn)
+        contact = _contact_for_all_direct(db, conn.workspace_id, env) if monitor_all else None
+        res = ingest_envelope(db, conn.workspace_id, env, connection=conn, contact_override=contact)
         results.append({"external_id": str(env.get("external_id", ""))[:512], **res.as_dict()})
     db.commit()  # success is reported only after commit
     return {"results": results}

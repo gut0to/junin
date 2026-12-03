@@ -124,7 +124,7 @@ export class Collector {
     }
     this.config = cfg;
     this.configAt = this.clock();
-    this.allow = new Allowlist(cfg.allowlist);
+    this.allow = new Allowlist(cfg.allowlist, cfg.monitor_all_direct === true, cfg.blocklist ?? []);
     if (cfg.desired_state === "stopped") {
       this.blocked = false;
       this.reconnects = 0;
@@ -196,7 +196,8 @@ export class Collector {
     try {
       await adapter.start(this.events(adapter));
     } catch (e) {
-      this.deps.log.log("error", "adapter_start_failed", { code: e instanceof Error ? e.name : "unknown" });
+      // The message helps tell a stale browser profile from a missing binary; it never carries message content.
+      this.deps.log.log("error", "adapter_start_failed", { code: e instanceof Error ? e.name : "unknown", detail: e instanceof Error ? e.message.slice(0, 200) : undefined });
       await this.onStatus("disconnected", { errorCode: "start_failed" });
     }
   }

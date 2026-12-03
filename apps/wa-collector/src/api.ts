@@ -17,6 +17,9 @@ export interface CollectorConfig {
   max_media_seconds?: number;
   /** The owner has the chat picker open: send the recent chat list. */
   list_chats?: boolean;
+  /** The owner chose to monitor every direct chat (never groups) except the refs in `blocklist`. */
+  monitor_all_direct?: boolean;
+  blocklist?: string[];
 }
 
 export interface ChatEntry {
@@ -48,6 +51,8 @@ export interface Envelope {
   body: string | null;
   reply_to_external_id?: string | null;
   media_ref?: string | null;
+  /** Chat name, so a contact first seen in "monitor all" mode gets a readable name. */
+  contact_name?: string | null;
 }
 
 export interface IngestResult {

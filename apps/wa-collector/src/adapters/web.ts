@@ -31,6 +31,7 @@ function toRaw(msg: Message): RawMessage {
     isViewOnce: data.isViewOnce === true,
     durationSeconds: Number.isFinite(duration) && duration > 0 ? Math.round(duration) : null,
     readBody: () => msg.body ?? "",
+    readChatName: async () => (await msg.getChat())?.name ?? "",
     readQuotedId: async () => (msg.hasQuotedMsg ? ((await msg.getQuotedMessage())?.id._serialized ?? null) : null),
     downloadAudio: async (maxBytes) => {
       const declared = Number(data.size);
@@ -60,6 +61,10 @@ export class WebAdapter implements WaAdapter {
   }
 
   async start(events: AdapterEvents): Promise<void> {
+    // Chromium refuses to open a profile whose lock names another host. A recreated container leaves
+    // exactly that behind in the session volume; this process is the profile's only user, so clear it.
+    const profile = join(this.settings.sessionDir, `session-${CLIENT_ID}`);
+    await Promise.all(["SingletonLock", "SingletonSocket", "SingletonCookie"].map((f) => rm(join(profile, f), { force: true })));
     const client = this.build();
     this.client = client;
     client.on("qr", (qr: string) => events.onQr(qr));

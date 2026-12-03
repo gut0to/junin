@@ -110,6 +110,8 @@ export interface WhatsAppStatus {
   /** The server has the collector's internal credentials, so the owner can connect from the screen. */
   available?: boolean;
   auto_actions?: boolean;
+  /** Every direct chat is monitored (never groups); otherwise only the chats picked one by one. */
+  monitor_all_direct?: boolean;
 }
 
 export interface AiPreset {
@@ -136,6 +138,7 @@ export interface RuntimeSettings {
   semantic_available: boolean;
   semantic_external: boolean;
   auto_actions: boolean;
+  wa_monitor_all_direct: boolean;
   presets: AiPreset[];
 }
 

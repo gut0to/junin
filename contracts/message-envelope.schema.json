@@ -104,6 +104,17 @@
           "type": "null"
         }
       ]
+    },
+    "contact_name": {
+      "anyOf": [
+        {
+          "type": "string",
+          "maxLength": 120
+        },
+        {
+          "type": "null"
+        }
+      ]
     }
   }
 }

@@ -37,21 +37,47 @@ export type Decision = { accept: true; ref: string; kind: Kind; audio: boolean }
 
 export class Allowlist {
   private readonly entries: Map<string, AllowEntry>;
+  private readonly blocked: Set<string>;
 
-  constructor(list: AllowEntry[]) {
+  /**
+   * `allDirect`: the owner chose to monitor every direct chat. Groups, broadcasts and status stay out
+   * regardless (see `decide`), and any ref in `blocked` stays out even in that mode.
+   */
+  constructor(
+    list: AllowEntry[],
+    readonly allDirect = false,
+    blocked: string[] = [],
+  ) {
     this.entries = new Map(list.map((e) => [e.ref, e]));
+    this.blocked = new Set(blocked);
   }
 
   get size(): number {
     return this.entries.size;
   }
 
+  /** Nothing can be accepted: no listed chat and not monitoring all direct chats. */
+  get empty(): boolean {
+    return this.entries.size === 0 && !this.allDirect;
+  }
+
   get(ref: string): AllowEntry | undefined {
     return this.entries.get(ref);
   }
 
+  isBlocked(ref: string): boolean {
+    return this.blocked.has(ref);
+  }
+
   has(ref: string): boolean {
-    return this.entries.has(ref);
+    if (this.blocked.has(ref)) return false;
+    return this.entries.has(ref) || this.allDirect;
+  }
+
+  /** The ref to file this chat under, or undefined when it may not be collected. */
+  pick(refs: string[]): string | undefined {
+    if (refs.some((r) => this.blocked.has(r))) return undefined;
+    return refs.find((r) => this.entries.has(r)) ?? (this.allDirect ? refs[0] : undefined);
   }
 }
 
@@ -65,14 +91,14 @@ export async function decide(m: RawMessage, allow: Allowlist, resolveRefs: (chat
   if (ck !== "direct") return { accept: false, reason: ck === "unknown" ? "unknown_chat" : "not_direct_chat" };
   const kind = TYPE_MAP[m.type];
   if (!kind) return { accept: false, reason: "unsupported_type" };
-  if (allow.size === 0) return { accept: false, reason: "contact_not_allowed" };
+  if (allow.empty) return { accept: false, reason: "contact_not_allowed" };
   let refs: string[];
   try {
     refs = await resolveRefs(m.chatId);
   } catch {
     return { accept: false, reason: "ref_unresolved" };
   }
-  const ref = refs.find((r) => allow.has(r));
+  const ref = allow.pick(refs);
   if (!ref) return { accept: false, reason: "contact_not_allowed" };
   return { accept: true, ref, kind, audio: kind === "audio" && !m.isViewOnce && Boolean(allow.get(ref)?.audio) };
 }
@@ -80,6 +106,12 @@ export async function decide(m: RawMessage, allow: Allowlist, resolveRefs: (chat
 /** Builds the envelope for an accepted message. Only text and reactions carry a body. */
 export async function buildEnvelope(m: RawMessage, d: Extract<Decision, { accept: true }>, connectionId: string): Promise<Envelope> {
   const body = d.kind === "text" || d.kind === "reaction" ? m.readBody().slice(0, MAX_BODY) : null;
+  let name = "";
+  try {
+    name = (await m.readChatName()).trim();
+  } catch {
+    name = "";
+  }
   let reply: string | null = null;
   try {
     reply = await m.readQuotedId();
@@ -99,5 +131,6 @@ export async function buildEnvelope(m: RawMessage, d: Extract<Decision, { accept
     body: body === "" ? null : body,
     reply_to_external_id: reply ? reply.slice(0, 512) : null,
     media_ref: null,
+    contact_name: name ? name.slice(0, 120) : null,
   };
 }

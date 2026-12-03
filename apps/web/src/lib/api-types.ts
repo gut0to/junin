@@ -3145,6 +3145,8 @@ export interface components {
             semantic_enabled?: boolean | null;
             /** Auto Actions */
             auto_actions?: boolean | null;
+            /** Wa Monitor All Direct */
+            wa_monitor_all_direct?: boolean | null;
             /** Version */
             version: number;
             /** Llm Api Key */
@@ -3204,6 +3206,11 @@ export interface components {
              * @description Criar tarefas e lembretes automaticamente a partir das conversas monitoradas
              */
             auto_actions?: boolean | null;
+            /**
+             * Monitor All Direct
+             * @description Monitorar todas as conversas individuais (grupos nunca)
+             */
+            monitor_all_direct?: boolean | null;
         };
         /** SubscriptionIn */
         SubscriptionIn: {

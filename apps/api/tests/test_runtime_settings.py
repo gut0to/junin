@@ -182,3 +182,48 @@ def test_chat_picker_requires_whatsapp_linked(owner: Api) -> None:
     assert owner.get("/integrations/whatsapp/chats").status_code == 409
     r = owner.post("/integrations/whatsapp/chats/monitor", json={"chat_id": "x" * 24, "confirm": True})
     assert r.status_code == 409
+
+
+def test_monitor_all_direct_chats_creates_contacts_but_respects_exclusions(owner: Api) -> None:
+    from tests.test_ingest import envelope
+
+    st = owner.ok("post", "/integrations/whatsapp/start", json={"confirm_terms": True, "monitor_all_direct": True})
+    assert st["mode"] == "web"
+    assert owner.ok("get", "/settings/runtime")["wa_monitor_all_direct"] is True
+    with session_scope() as db:
+        cid = str(db.scalars(select(Connection)).one().id)
+    cfg = signed(owner.client, "GET", "/internal/collector/config").json()
+    assert cfg["monitor_all_direct"] is True and cfg["blocklist"] == [] and cfg["allowlist"] == []
+
+    def send(ref: str, **over: Any) -> dict[str, Any]:
+        env = envelope(ref, source="whatsapp_web", connection_id=cid, **over)
+        res: dict[str, Any] = signed(owner.client, "POST", "/internal/ingest/messages", {"envelopes": [env]}).json()["results"][0]
+        return res
+
+    # A chat never picked: its first message creates the contact, already monitored, with the chat's name.
+    assert send("5500000000021@c.us", contact_name="Cliente Fictícia")["status"] == "created"
+    assert send("5500000000022@c.us")["status"] == "created"
+    with session_scope() as db:
+        names = {c.display_name: c.allowed for c in db.scalars(select(Contact).where(Contact.source == "whatsapp"))}
+        assert names == {"Cliente Fictícia": True, "WhatsApp …0022": True}
+        assert db.scalar(select(AuditEvent).where(AuditEvent.action == "contact.created", AuditEvent.actor == "system:collector")) is not None
+    # Groups never get in, whatever the collector sends.
+    assert send("120363000000000000@g.us", chat_kind="group")["status"] == "rejected"
+
+    # Stopping one contact and blocking another keeps them out, and the collector learns both refs.
+    contacts = {c["display_name"]: c["id"] for c in owner.ok("get", "/contacts")["items"]}
+    owner.ok("post", f"/contacts/{contacts['Cliente Fictícia']}/revoke")
+    owner.ok("post", f"/contacts/{contacts['WhatsApp …0022']}/block")
+    assert send("5500000000021@c.us")["code"] == "contact_not_allowed"
+    assert send("5500000000022@c.us")["code"] == "contact_not_allowed"
+    cfg = signed(owner.client, "GET", "/internal/collector/config").json()
+    assert sorted(cfg["blocklist"]) == ["5500000000021@c.us", "5500000000022@c.us"]
+
+    # Switching the mode off goes back to picked chats only.
+    expire_reauth()
+    v = owner.ok("get", "/settings/runtime")
+    assert owner.patch("/settings/runtime", json={"version": v["version"], "wa_monitor_all_direct": False}).status_code == 403
+    owner.ok("post", "/auth/reauth", 204, json={"password": PASSWORD})
+    owner.ok("patch", "/settings/runtime", json={"version": v["version"], "wa_monitor_all_direct": False})
+    assert send("5500000000023@c.us")["code"] == "contact_not_allowed"
+    assert signed(owner.client, "GET", "/internal/collector/config").json()["monitor_all_direct"] is False

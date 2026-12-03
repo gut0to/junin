@@ -52,6 +52,7 @@ class RuntimeData(BaseModel):
     mcp_enabled: bool | None = None
     semantic_enabled: bool | None = None
     auto_actions: bool | None = None
+    wa_monitor_all_direct: bool | None = None
 
     @field_validator("llm_base_url")
     @classmethod
@@ -138,6 +139,8 @@ def apply(base: Settings, data: RuntimeData, secrets: dict[str, Any]) -> Setting
         upd["embeddings_mode"] = "disabled"
     if data.auto_actions is not None:
         upd["auto_actions"] = data.auto_actions
+    if data.wa_monitor_all_direct is not None:
+        upd["wa_monitor_all_direct"] = data.wa_monitor_all_direct
     return base.model_copy(update=upd) if upd else base
 
 
@@ -173,7 +176,7 @@ class RuntimePatch(RuntimeData):
     llm_api_key: str | None = Field(None, max_length=400)
 
 
-SENSITIVE = {"whatsapp_enabled", "ai_provider", "llm_base_url", "llm_api_key", "mcp_enabled"}
+SENSITIVE = {"whatsapp_enabled", "ai_provider", "llm_base_url", "llm_api_key", "mcp_enabled", "wa_monitor_all_direct"}
 
 
 def update(db: Session, patch: RuntimePatch) -> tuple[RuntimeData, dict[str, Any], int, set[str]]:
@@ -231,5 +234,6 @@ def view(db: Session) -> dict[str, Any]:
         "semantic_available": base.embeddings_configured,
         "semantic_external": base.embeddings_mode == "provider",
         "auto_actions": eff.auto_actions,
+        "wa_monitor_all_direct": eff.wa_monitor_all_direct,
         "presets": [{"id": k, **v} for k, v in PRESETS.items()],
     }

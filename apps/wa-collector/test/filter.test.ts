@@ -62,6 +62,23 @@ describe("decide", () => {
     expect(d).toEqual({ accept: true, ref: ALLOWED, kind: "text", audio: false });
   });
 
+  it("monitors every direct chat when the owner chose it, but never groups or blocked contacts", async () => {
+    const other = "5511999999999@c.us";
+    const blockedLid = "999999999999999@lid";
+    const all = new Allowlist([], true, ["5511888888888@c.us"]);
+    await expect(decide(msg({ chatId: other }), all, same)).resolves.toEqual({ accept: true, ref: other, kind: "text", audio: false });
+    await expect(decide(msg({ chatId: "5511888888888@c.us" }), all, same)).resolves.toEqual({ accept: false, reason: "contact_not_allowed" });
+    // A LID chat whose phone form was blocked stays out too.
+    const viaLid = (id: string) => Promise.resolve(id === blockedLid ? ["5511888888888@c.us", blockedLid] : [id]);
+    await expect(decide(msg({ chatId: blockedLid }), all, viaLid)).resolves.toEqual({ accept: false, reason: "contact_not_allowed" });
+    const group = msg({ chatId: "120363000000000000@g.us" });
+    await expect(decide(group, all, same)).resolves.toEqual({ accept: false, reason: "not_direct_chat" });
+    expect(group.bodyReads).toBe(0);
+    // Audio still needs the per-contact opt-in.
+    await expect(decide(msg({ type: "ptt", chatId: other }), all, same)).resolves.toMatchObject({ accept: true, audio: false });
+    expect(all.has(other) && !all.has("5511888888888@c.us")).toBe(true);
+  });
+
   it("allows audio download only with per-contact opt-in and never for view-once", async () => {
     await expect(decide(msg({ type: "ptt" }), allow, same)).resolves.toMatchObject({ kind: "audio", audio: false });
     await expect(decide(msg({ type: "ptt", chatId: AUDIO_OK }), allow, same)).resolves.toMatchObject({ kind: "audio", audio: true });
@@ -86,6 +103,7 @@ describe("buildEnvelope", () => {
       body: "Olá, tudo certo com a parcela A?",
       reply_to_external_id: "true_x_Q1",
       media_ref: null,
+      contact_name: "Contato Fictício",
     });
   });
 

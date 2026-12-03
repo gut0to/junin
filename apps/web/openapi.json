@@ -10289,6 +10289,17 @@
       ],
       "title": "Auto Actions"
      },
+     "wa_monitor_all_direct": {
+      "anyOf": [
+       {
+        "type": "boolean"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Wa Monitor All Direct"
+     },
      "version": {
       "type": "integer",
       "minimum": 0.0,
@@ -10445,6 +10456,18 @@
       ],
       "title": "Auto Actions",
       "description": "Criar tarefas e lembretes automaticamente a partir das conversas monitoradas"
+     },
+     "monitor_all_direct": {
+      "anyOf": [
+       {
+        "type": "boolean"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Monitor All Direct",
+      "description": "Monitorar todas as conversas individuais (grupos nunca)"
      }
     },
     "type": "object",
