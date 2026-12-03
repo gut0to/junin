@@ -1,0 +1,81 @@
+[project]
+name = "junin"
+version = "0.1.0"
+description = "Junin API — secretário pessoal"
+requires-python = ">=3.12"
+dependencies = [
+    "alembic>=1.20.1",
+    "argon2-cffi>=25.1.0",
+    "celery[redis]>=5.7.0",
+    "cryptography>=51.0.0",
+    "email-validator>=2.4.0",
+    "fastapi>=0.165.0",
+    "httpx>=0.29.0",
+    "jsonschema>=4.26.0",
+    "mcp>=2.3.0",
+    "psycopg[binary]>=3.3.9",
+    "pydantic>=2.14.4",
+    "pydantic-settings>=2.16.3",
+    "python-dateutil>=2.9.0.post0",
+    "python-multipart>=0.0.34",
+    "pywebpush>=2.5.0",
+    "redis>=8.2.0",
+    "sqlalchemy>=2.1.9",
+    "uvicorn[standard]>=0.55.0",
+]
+
+[project.scripts]
+junin = "junin.cli:main"
+
+[build-system]
+requires = ["uv_build>=0.13.7,<0.14.0"]
+build-backend = "uv_build"
+
+[dependency-groups]
+dev = [
+    "mypy>=2.4.1",
+    "pytest>=9.2.0",
+    "pytest-cov>=7.1.0",
+    "ruff>=0.17.6",
+    "types-jsonschema>=4.26.0.20261006",
+    "types-python-dateutil>=2.9.0.20261122",
+]
+
+[tool.ruff]
+line-length = 200
+target-version = "py312"
+src = ["src", "tests"]
+
+[tool.ruff.lint]
+select = ["E", "F", "W", "I", "B", "UP", "S", "BLE", "C4", "SIM", "RUF"]
+ignore = ["SIM905", "RUF001", "RUF002", "RUF003", "S101", "B008", "SIM108", "RUF012"]
+
+[tool.ruff.lint.per-file-ignores]
+"tests/**" = ["S105", "S106", "S108", "S311"]
+"migrations/**" = ["E501"]
+
+[tool.mypy]
+python_version = "3.12"
+strict = true
+warn_unused_ignores = false
+disallow_untyped_decorators = false
+plugins = ["pydantic.mypy"]
+mypy_path = "src"
+packages = ["junin"]
+
+[[tool.mypy.overrides]]
+module = ["pywebpush.*", "py_vapid.*", "celery.*", "kombu.*", "dateutil.*", "http_ece.*"]
+ignore_missing_imports = true
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+addopts = "-ra --strict-markers"
+filterwarnings = ["error::sqlalchemy.exc.SAWarning"]
+
+[tool.coverage.run]
+source = ["junin"]
+branch = true
+
+[tool.coverage.report]
+show_missing = false
+skip_covered = true
