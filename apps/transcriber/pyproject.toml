@@ -10,7 +10,11 @@ dependencies = [
 ]
 
 [project.optional-dependencies]
-whisper = ["faster-whisper>=1.2.1"]
+whisper = [
+    "faster-whisper>=1.2.1",
+    # faster-whisper 1.2.1 calls av.open(..., metadata_errors=...), removed in PyAV 19 (verified in container).
+    "av>=17,<19",
+]
 
 [dependency-groups]
 dev = [
