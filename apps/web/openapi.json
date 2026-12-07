@@ -3,7 +3,7 @@
  "info": {
   "title": "Junin API",
   "description": "API do Junin, secretário pessoal. Erros seguem application/problem+json.",
-  "version": "0.1.0"
+  "version": "1.0.0"
  },
  "paths": {
   "/api/v1/auth/login": {

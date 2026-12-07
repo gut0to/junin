@@ -117,7 +117,7 @@ def backup(output_dir: str | None = None) -> str:
         manifest: dict[str, Any] = {
             "format": "junin-backup-v1",
             "created_at": utcnow().isoformat(),
-            "app_version": "0.1.0",
+            "app_version": "1.0.0",
             "alembic_revision": _revision(s.database_url),
             "counts": _counts(s.database_url),
             "includes": ["database", "media"],

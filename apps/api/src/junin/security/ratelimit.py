@@ -1,7 +1,7 @@
 """Sliding-window rate limiter.
 
 Uses Redis when reachable so limits are shared across API processes; falls
-back to an in-process window (single API instance in the pilot) if Redis is
+back to an in-process window (a single API instance per install) if Redis is
 unavailable, so a broker outage never disables rate limiting.
 """
 

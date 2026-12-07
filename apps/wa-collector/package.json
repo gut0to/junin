@@ -1,6 +1,6 @@
 {
   "name": "junin-wa-collector",
-  "version": "0.1.0",
+  "version": "1.0.0",
   "private": true,
   "license": "PolyForm-Noncommercial-1.0.0",
   "description": "Opt-in, read-only collector for direct chats explicitly authorized by the account owner. Disabled by default.",

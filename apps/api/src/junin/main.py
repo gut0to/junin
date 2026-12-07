@@ -38,7 +38,7 @@ def create_app() -> FastAPI:
 
     app = FastAPI(
         title="Junin API",
-        version="0.1.0",
+        version="1.0.0",
         description="API do Junin, secretário pessoal. Erros seguem application/problem+json.",
         lifespan=lifespan,
         docs_url="/api/docs" if not settings.is_production else None,
