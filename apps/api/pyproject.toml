@@ -1,6 +1,6 @@
 [project]
 name = "junin"
-version = "0.1.0"
+version = "1.0.0"
 description = "Junin API — secretário pessoal"
 requires-python = ">=3.12"
 dependencies = [

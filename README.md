@@ -11,7 +11,7 @@ Mobile-first PWA · FastAPI + PostgreSQL · works fully **without** AI, WhatsApp
 ![PostgreSQL](https://img.shields.io/badge/PostgreSQL-17-4169E1?logo=postgresql&logoColor=white)
 ![Next.js](https://img.shields.io/badge/Next.js-16-000000?logo=nextdotjs&logoColor=white)
 ![Docker](https://img.shields.io/badge/Docker_Compose-2496ED?logo=docker&logoColor=white)
-![Status](https://img.shields.io/badge/status-v0.1.0--rc.3-orange)
+![Release](https://img.shields.io/badge/release-v1.0.0-2ea44f)
 ![License](https://img.shields.io/badge/license-PolyForm_Noncommercial-blueviolet)
 
 </div>
@@ -30,9 +30,9 @@ The interface is in Brazilian Portuguese (pt-BR). The code, APIs, and this READM
 |---|---|
 | 🧠 **Linked memory, Obsidian-style** | Notes with `[[wikilinks]]`, backlinks, typed relations (*supports*, *contradicts*, *depends on*), and an interactive graph. One click exports an Obsidian vault (Markdown and YAML frontmatter). |
 | ✍️ **The AI takes notes, you stay in charge** | The assistant and an external agent (Grok via MCP) can `remember` things while they work. What they write lands as a **hypothesis** in a review queue. It is used as fact only after you confirm it. Replacements keep history instead of overwriting. |
-| 📲 **WhatsApp that stays connected** | Link your own number once by QR from Settings, pick which direct chats to follow, and Junin keeps watching them. Groups are never read and nothing is ever sent. |
+| 📲 **WhatsApp that stays connected** | Link your own number once by QR from Settings and Junin follows your direct chats (all of them, or only the ones you pick). It recovers what arrived while it was offline, never reads groups, and never sends anything. |
 | ⏰ **Tasks and reminders on their own** | When a followed chat says *you* must do something by a date, Junin can create the task and a reminder for you, and move them if the date changes. Anything you edit is left alone. |
-| 🔔 **Alerts with evidence** | Payments, deadlines, and promises are detected by deterministic **rules** (the default) or by an optional LLM with JSON-Schema output, a budget, and a circuit breaker. Every alert links back to the message that caused it. |
+| 🔔 **Alerts with evidence, in seconds** | Payments, deadlines, requests, and meetings are detected by an optional LLM (JSON-Schema output, daily budget, circuit breaker) or by deterministic **rules** when no AI is configured. Deadlines and who must act are re-checked on the server, and every alert links back to the message that caused it. |
 | 🔎 **Hybrid search** | Full-text search fused (RRF) with optional semantic search from a small **local** multilingual model on CPU. Nothing leaves the server, and the vectors are encrypted at rest. |
 | 🗓️ **Everyday tools** | Tasks (checklists, recurrence), calendar, notes, projects, contacts, a reminder scheduler with quiet hours, a daily briefing, and Web Push. |
 | 🤖 **Assistant with guardrails** | The chat proposes actions and executes them **only after confirmation**. Retrieved third-party text is always treated as data, never as instructions. |
@@ -92,7 +92,7 @@ Two Excalidraw boards live in [`docs/`](docs/). Open them at [excalidraw.com](ht
 | `postgres` · `redis` | Database and broker, on the internal network only. |
 | `embedder` *(profile `semantic`)* | Local multilingual embeddings (fastembed / ONNX, offline). |
 | `transcriber` *(profile `audio`)* | Local audio transcription (faster-whisper, offline). |
-| `wa-collector` | **Experimental and unofficial.** Idle until you click *Conectar WhatsApp* in Settings. Read-only, only the chats you pick, groups dropped. It may violate WhatsApp's terms, so use your own account at your own risk; importing exported chats is the safe path. |
+| `wa-collector` | **Unofficial, opt-in.** Idle until you click *Conectar WhatsApp* in Settings. Read-only, direct chats only (groups dropped), restarts itself on browser errors and backfills what it missed. It may violate WhatsApp's terms, so use your own account at your own risk; importing exported chats is the alternative. |
 
 ## Quick start
 
@@ -158,7 +158,7 @@ apps/api           FastAPI, SQLAlchemy 2, Alembic, Celery
 apps/web           Next.js PWA, TanStack Query, Tailwind, Playwright
 apps/embedder      local embeddings service (OpenAI-compatible /v1/embeddings)
 apps/transcriber   local speech-to-text service
-apps/wa-collector  experimental opt-in collector (TypeScript)
+apps/wa-collector  opt-in WhatsApp collector (TypeScript)
 contracts/         JSON Schemas for envelopes, analysis and webhooks
 prompts/           versioned LLM prompts
 fixtures/          fictitious test data only
@@ -167,13 +167,13 @@ infra/ scripts/    Caddy, test init, setup/backup/restore/check scripts
 
 ### Quality gates
 
-ruff, mypy, ESLint (zero warnings), and `tsc` run across all apps. At rc.3:
-- **API:** 156 tests against a real PostgreSQL database.
-- **Web:** 22 unit tests, plus 28 Playwright E2E tests on mobile and desktop against a production build and a real API, including a guard against horizontal overflow on mobile.
-- **Other services:** 40 collector tests, 6 transcriber tests and 6 embedder tests.
+ruff, mypy (strict), ESLint (zero warnings), and `tsc` run across all apps, and CI runs them on every push. At v1.0.0:
+- **API:** 215 tests against a real PostgreSQL database, including the classifier pipeline, the outbox, privacy and backup/restore.
+- **Web:** 22 unit tests, plus 30 Playwright E2E tests on mobile and desktop against a production build and a real API, including a guard against horizontal overflow on mobile.
+- **Other services:** 44 collector tests, 6 transcriber tests and 6 embedder tests.
 - **Security:** secrets are scanned with gitleaks.
 
-Integrations that need real accounts have not been validated yet: a real WhatsApp account, push on an iPhone, live LLM keys, and a public domain.
+Validated end to end with a real WhatsApp account and a live Gemini key. Web Push on an iPhone and a deploy behind a public domain are supported but have not been exercised outside a local install yet.
 
 ## License
 

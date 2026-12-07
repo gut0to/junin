@@ -1,5 +1,5 @@
 /**
- * Experimental, read-only WhatsApp Web adapter (whatsapp-web.js + LocalAuth).
+ * Read-only WhatsApp Web adapter (whatsapp-web.js + LocalAuth).
  * Unofficial integration: optional, off by default (WA_MODE=web), used only with a session the owner
  * links explicitly by QR. It never sends, marks as read, sets presence or touches groups.
  */

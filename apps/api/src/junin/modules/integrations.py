@@ -476,7 +476,7 @@ def _contact_for_all_direct(db: Session, ws: uuid.UUID, env: dict[str, Any]) -> 
 def _active_connection(db: Session) -> Connection | None:
     conns = db.scalars(select(Connection).where(Connection.source == "whatsapp_web", Connection.consent_at.is_not(None))).all()
     if len(conns) > 1:
-        raise AppError(409, "multiple_connections", "Mais de um workspace com coletor ativo; o piloto suporta um.")
+        raise AppError(409, "multiple_connections", "Mais de um workspace com coletor ativo; esta instalação suporta um.")
     return conns[0] if conns else None
 
 

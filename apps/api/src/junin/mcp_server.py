@@ -40,7 +40,7 @@ INSTRUCTIONS = (
     "Não envie mensagens a terceiros nem faça pagamentos. Crie tarefas/lembretes somente a pedido explícito do titular."
 )
 
-mcp = MCPServer(name="junin", instructions=INSTRUCTIONS, version="0.1.0")
+mcp = MCPServer(name="junin", instructions=INSTRUCTIONS, version="1.0.0")
 
 
 def authenticate(authorization: str | None) -> tuple[Ctx, uuid.UUID] | None:
